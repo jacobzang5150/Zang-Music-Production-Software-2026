@@ -4,7 +4,7 @@ import {ChevronDown,MoreHorizontal,Check} from 'lucide-react';
 type Props={names:string[];selection:string;defaultName:string;busy:boolean;choose:(key:string)=>void;act:(action:'default'|'delete',name:string)=>Promise<void>};
 export default function TemplatePicker({names,selection,defaultName,busy,choose,act}:Props){
  const [open,setOpen]=useState(false),[context,setContext]=useState<string|null>(null),root=useRef<HTMLDivElement>(null),trigger=useRef<HTMLButtonElement>(null);
- const rows=[{key:'current',label:'Current'},{key:'project',label:"This project's budget"},...names.map(label=>({key:'saved:'+label,label}))];
+ const rows=[{key:'current',label:'Current'},...names.map(label=>({key:'saved:'+label,label}))];
  function close(){setOpen(false);setContext(null)}
  useEffect(()=>{if(!open)return;const outside=(e:PointerEvent)=>{if(!root.current?.contains(e.target as Node))close()};document.addEventListener('pointerdown',outside);return()=>document.removeEventListener('pointerdown',outside)},[open]);
  return <div className="rr-picker" ref={root} onKeyDown={e=>{if(open&&e.key==='Escape'){e.preventDefault();e.stopPropagation();close();trigger.current?.focus()}}}>
