@@ -14,6 +14,7 @@ export function useDriveFolders(projects:SavedProject[],paused:boolean,onSaved:(
  const working=useRef(false),alive=useRef(true),completed=useRef(new Set<string>()),failed=useRef(new Set<string>()),setup=useRef<DriveFolderSetup|null>(null),sharedClients=useRef(new Set<string>());
  useEffect(()=>{setup.current=null;completed.current.clear();failed.current.clear();setEpoch(n=>n+1)},[folderNames,share]);
  useEffect(()=>{alive.current=true;const auth=()=>{setToken(currentDriveToken());completed.current.clear();failed.current.clear();setup.current=null;sharedClients.current.clear();setErrors([])};auth();window.addEventListener('session-drive-auth',auth);const stop=keepDriveConnected();return()=>{stop();alive.current=false;window.removeEventListener('session-drive-auth',auth)}},[]);
+ useEffect(()=>{if(!token)return;let live=true;const manager=new DriveFolderSetup(new DriveApi(token));void manager.initialize().then(()=>{if(live)return manager.organize()}).catch(e=>{if(live)setErrors(prev=>[...prev,(e as Error).message])});return()=>{live=false}},[token]);
  useEffect(()=>{
   if(!token||paused||working.current)return;
   const pending=projects.some(p=>needsWork(p)&&!completed.current.has(signature(p))&&!failed.current.has(signature(p)));if(!pending)return;
