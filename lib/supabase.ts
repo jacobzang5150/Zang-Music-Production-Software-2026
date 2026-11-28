@@ -11,9 +11,7 @@ export async function callStudioDatabase(input:StudioRequest){
   const budget=createBudget(project),db=await serverAuth();
   const {data:{user},error:authError}=await db.auth.getUser();
   if(authError||!user||'beta:'+user.id!==input.owner)throw Error('Studio unavailable.');
-  const name=user.user_metadata.rr_default_template;
-  if(typeof name!=='string'||!name)return budget;
-  const {data,error}=await db.from('rr_templates').select('model').eq('owner',user.id).eq('name',name).maybeSingle();
+  const {data,error}=await db.from('rr_budget_defaults').select('model').eq('owner',user.id).maybeSingle();
   if(error)throw error;
   return data?writeBudgetModel(budget,BudgetModelSchema.parse(data.model)):budget
  });

@@ -9,3 +9,9 @@ test('starter Overdubs contains only Producer/Engineer; existing workbook rows r
  const rows=(legacy:boolean)=>readBudgetModel(createBudget(project,legacy)).sections.find(s=>s.name==='Overdubs')!.rows.map(r=>r.name);
  assert.deepEqual(rows(false),['Producer/Engineer']);assert(rows(true).includes('Home Overdubs'));
 });
+test('default checkpoint compares the template rather than project ids or spending', async()=>{
+ const {templateSignature}=await import('../lib/rr-preset.ts');
+ const a=readBudgetModel(createBudget({id:'first',client:'A',name:'Album'})),b=structuredClone(a);
+ b.sections[0].id='another';b.sections[0].rows[0].id='another-row';b.sections[0].rows[0].quantity=2;b.estimate=500;
+ assert.equal(templateSignature(a),templateSignature(b));b.sections[0].rows[0].rate=42;assert.notEqual(templateSignature(a),templateSignature(b));
+});
