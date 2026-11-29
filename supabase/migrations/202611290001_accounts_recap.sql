@@ -18,7 +18,7 @@ $$;
 create function public.rr_signup_event() returns trigger language plpgsql security definer set search_path='' as $$
 begin
  if exists(select 1 from public.rr_banned_emails where email=lower(trim(new.email))) then raise exception 'Registration unavailable for this email.';end if;
- insert into public.rr_signup_alerts values(new.id,new.email,coalesce(new.raw_user_meta_data->>'full_name',concat_ws(' ',new.raw_user_meta_data->>'first',new.raw_user_meta_data->>'last')),new.created_at,null);
+ insert into public.rr_signup_alerts values(new.id,new.email,coalesce(new.raw_user_meta_data->>'full_name',concat_ws(' ',new.raw_user_meta_data->>'first',new.raw_user_meta_data->>'last')),coalesce(new.created_at,now()),null);
  return new;
 end $$;
 revoke all on function public.rr_signup_event() from public,anon,authenticated;
