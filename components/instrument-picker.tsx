@@ -1,0 +1,7 @@
+'use client';
+import {useEffect,useState} from 'react';
+export default function InstrumentPicker({value,change,disabled}:{value:string;change:(s:string)=>void;disabled:boolean}){
+ const [names,setNames]=useState<string[]>([]),[adding,setAdding]=useState(false),[error,setError]=useState(false),[retry,setRetry]=useState(0);
+ useEffect(()=>{let live=true;setError(false);fetch('/api/instruments',{cache:'no-store'}).then(async r=>{if(!r.ok)throw Error();const items=await r.json() as string[];if(live)setNames(items)}).catch(()=>{if(live)setError(true)});return()=>{live=false}},[retry]);
+ return <div className="client-picker"><label>Instrument type<select required disabled={disabled} value={adding?'new':value?'i:'+value:''} onChange={e=>{setAdding(e.target.value==='new');change(e.target.value.startsWith('i:')?e.target.value.slice(2):'')}}><option value="" disabled>Select an instrument</option>{[...new Set([...names,...(!adding&&value?[value]:[])])].map(n=><option key={n} value={'i:'+n}>{n}</option>)}<option value="new">+ New instrument</option></select></label>{adding&&<label className="new-client-label">New instrument name<input required maxLength={120} disabled={disabled} placeholder="Instrument name" value={value} onChange={e=>change(e.target.value)}/></label>}{error&&<small>Could not load instruments. <button type="button" onClick={()=>setRetry(n=>n+1)}>Retry</button></small>}</div>
+}

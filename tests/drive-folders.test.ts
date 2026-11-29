@@ -1,10 +1,12 @@
+import {createHash} from 'node:crypto';
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {DriveApi,DRIVE_FOLDER,type DriveFile} from '../lib/drive-files.ts';
-import {DriveFolderSetup,needsDriveFolderSetup} from '../lib/drive-folders.ts';
+import {DriveFolderSetup,needsDriveFolderSetup,listClientFolders} from '../lib/drive-folders.ts';
 import type {FolderReservation} from '../lib/drive-folders-schema.ts';
-function fixture(initial:DriveFile[]=[]){
+function fixture(initial:DriveFile[]=[],legacyIds:string[]=[]){
  const files=new Map(initial.map(f=>[f.id,f]));const reservations=new Map<string,FolderReservation>();let serial=0,creates=0;let failName='';
+ for(const id of legacyIds){const file=files.get(id)!;const key=createHash('sha256').update(JSON.stringify(['account','client:'+file.name.trim().toLowerCase()])).digest('hex');reservations.set(key,{id:key,account:'account',folderId:id,name:file.name,parent:file.parents?.[0]||'root-id',mayCreate:false})}
  const fetchMock:typeof fetch=async(input,init)=>{
   const raw=String(input),body=init?.body?JSON.parse(String(init.body)):null,method=init?.method||'GET';
   if(raw==='/api/drive/folders'){
@@ -29,6 +31,7 @@ function fixture(initial:DriveFile[]=[]){
   }
   if(path.startsWith('files/')&&method==='PATCH'){
    const file=files.get(path.slice(6));if(!file)return Response.json({error:{message:'Missing'}},{status:404});
+   if(body.appProperties){file.appProperties={...file.appProperties,...body.appProperties};return Response.json(file)}
    assert.deepEqual(body,{});const remove=u.searchParams.get('removeParents')?.split(',')||[];
    const parents=(file.parents||[]).filter(id=>!remove.includes(id));const add=u.searchParams.get('addParents');if(add&&!parents.includes(add))parents.push(add);
    const moved={...file,parents};files.set(file.id,moved);return Response.json(moved);
@@ -41,19 +44,19 @@ function fixture(initial:DriveFile[]=[]){
 async function manager(){const m=new DriveFolderSetup(new DriveApi('fake'));await m.initialize();return m}
 test('concurrent sessions reserve the same IDs and create only one client/project tree',async()=>{
  const real=globalThis.fetch,f=fixture();globalThis.fetch=f.fetchMock;
- try{const [a,b]=await Promise.all([manager(),manager()]);const p={id:'project',client:'Artist',name:'Album'};const [x,y]=await Promise.all([a.project(p),b.project(p)]);assert.equal(x.file.id,y.file.id);assert.equal(f.creates,5);assert.equal(f.reservations.size,5)}finally{globalThis.fetch=real}
+ try{const [a,b]=await Promise.all([manager(),manager()]);const p={id:'project',client:'Artist',name:'Album'};const [x,y]=await Promise.all([a.project(p),b.project(p)]);assert.equal(x.file.id,y.file.id);assert.equal(f.creates,6);assert.equal(f.reservations.size,6)}finally{globalThis.fetch=real}
 });
 test('existing client folders are reused case-insensitively; projects stay separated under that client',async()=>{
- const real=globalThis.fetch,f=fixture([{id:'client',name:'ARTIST',mimeType:DRIVE_FOLDER,parents:['existing-studio']}]);globalThis.fetch=f.fetchMock;
- try{const m=await manager();const a=await m.project({id:'a',client:' Artist ',name:'First'});const b=await m.project({id:'b',client:'artist',name:'Second'});assert.deepEqual(a.file.parents,['client']);assert.deepEqual(b.file.parents,['client']);assert.notEqual(a.file.id,b.file.id);assert.equal(f.creates,8);assert.equal(f.files.get('client')?.name,'ARTIST');for(const parent of [a.file.id,b.file.id])assert.deepEqual([...f.files.values()].filter(f=>f.parents?.includes(parent)).map(f=>f.name).sort(),['EDITS','MASTERS','MIXES'])}finally{globalThis.fetch=real}
+ const real=globalThis.fetch,f=fixture([{id:'client',name:'ARTIST',mimeType:DRIVE_FOLDER,parents:['existing-studio']}],['client']);globalThis.fetch=f.fetchMock;
+ try{const m=await manager();const a=await m.project({id:'a',client:' Artist ',name:'First'});const b=await m.project({id:'b',client:'artist',name:'Second'});assert.deepEqual(a.file.parents,['client']);assert.deepEqual(b.file.parents,['client']);assert.notEqual(a.file.id,b.file.id);assert.equal(f.creates,9);assert.equal(f.files.get('client')?.name,'ARTIST');for(const parent of [a.file.id,b.file.id])assert.deepEqual([...f.files.values()].filter(f=>f.parents?.includes(parent)).map(f=>f.name).sort(),['EDITS','MASTERS','MIXES'])}finally{globalThis.fetch=real}
 });
 test('partial setup resumes with the reserved IDs, without duplicate folders or touching existing files',async()=>{
- const real=globalThis.fetch,f=fixture([{id:'client',name:'Artist',mimeType:DRIVE_FOLDER,parents:['root-id']},{id:'album',name:'Album',mimeType:DRIVE_FOLDER,parents:['client']},{id:'mix',name:'Original.wav',mimeType:'audio/wav',parents:['album']}]);globalThis.fetch=f.fetchMock;
- try{const p={id:'a',client:'Artist',name:'Album'};f.failOnce('MIXES');await assert.rejects((await manager()).project(p),/Temporary/);const mixReservation=[...f.reservations.values()].find(r=>r.name==='MIXES')!;await (await manager()).project(p);assert(f.files.has(mixReservation.folderId));assert.equal(f.creates,3);assert(f.files.has('mix'));assert.equal(f.files.size,6)}finally{globalThis.fetch=real}
+ const real=globalThis.fetch,f=fixture([{id:'client',name:'Artist',mimeType:DRIVE_FOLDER,parents:['root-id']},{id:'album',name:'Album',mimeType:DRIVE_FOLDER,parents:['client']},{id:'mix',name:'Original.wav',mimeType:'audio/wav',parents:['album']}],['client']);globalThis.fetch=f.fetchMock;
+ try{const p={id:'a',client:'Artist',name:'Album'};f.failOnce('MIXES');await assert.rejects((await manager()).project(p),/Temporary/);const mixReservation=[...f.reservations.values()].find(r=>r.name==='MIXES')!;await (await manager()).project(p);assert(f.files.has(mixReservation.folderId));assert.equal(f.creates,4);assert(f.files.has('mix'));assert.equal(f.files.size,7)}finally{globalThis.fetch=real}
 });
 test('a trashed folder is reported instead of making a replacement duplicate',async()=>{
  const real=globalThis.fetch,f=fixture();globalThis.fetch=f.fetchMock;
- try{const p={id:'a',client:'Artist',name:'Album'};const result=await (await manager()).project(p);f.files.get(result.file.id)!.trashed=true;await assert.rejects((await manager()).project(p),/Drive Trash/);assert.equal(f.creates,5)}finally{globalThis.fetch=real}
+ try{const p={id:'a',client:'Artist',name:'Album'};const result=await (await manager()).project(p);f.files.get(result.file.id)!.trashed=true;await assert.rejects((await manager()).project(p),/Drive Trash/);assert.equal(f.creates,6)}finally{globalThis.fetch=real}
 });
 
 test('saved links skip setup after reconnect even when folders have been deleted or projects renamed',async()=>{
@@ -67,7 +70,7 @@ test('saved links skip setup after reconnect even when folders have been deleted
   assert.deepEqual([restored,{...restored,name:'Renamed album'}].filter(needsDriveFolderSetup),[]);
   f.files.delete(result.file.id);assert.equal(needsDriveFolderSetup(restored),false);
   assert.equal(needsDriveFolderSetup({...p,deliverablesUrl:''}),true);
-  assert.equal(requests,0);assert.equal(f.creates,5);assert(!f.files.has(edits.id));
+  assert.equal(requests,0);assert.equal(f.creates,6);assert(!f.files.has(edits.id));
  }finally{globalThis.fetch=real}
 });
 test('sharing is a one-time migration per saved link, independent from folder creation',async()=>{
@@ -82,10 +85,31 @@ test('sharing is a one-time migration per saved link, independent from folder cr
 });
 
 test('client reassignment moves the same project folder with its files and reuses the destination client',async()=>{
- const real=globalThis.fetch,f=fixture([{id:'old',name:'Old Artist',mimeType:DRIVE_FOLDER},{id:'new',name:'New Artist',mimeType:DRIVE_FOLDER},{id:'album',name:'Keep This Title',mimeType:DRIVE_FOLDER,parents:['old']},{id:'mix',name:'Mix.wav',mimeType:'audio/wav',parents:['album']}]);globalThis.fetch=f.fetchMock;
- try{const m=await manager();const moved=await m.moveProjectToClient('album','New Artist');assert.equal(moved?.project.id,'album');assert.equal(moved?.project.name,'Keep This Title');assert.deepEqual(moved?.project.parents,['new']);assert.deepEqual(f.files.get('mix')?.parents,['album']);assert.equal(f.files.get('old')?.name,'Old Artist');assert.equal(f.creates,0);await (await manager()).moveProjectToClient('album','New Artist');assert.equal(f.creates,0)}finally{globalThis.fetch=real}
+ const real=globalThis.fetch,f=fixture([{id:'old',name:'Old Artist',mimeType:DRIVE_FOLDER},{id:'new',name:'New Artist',mimeType:DRIVE_FOLDER},{id:'album',name:'Keep This Title',mimeType:DRIVE_FOLDER,parents:['old']},{id:'mix',name:'Mix.wav',mimeType:'audio/wav',parents:['album']}],['new']);globalThis.fetch=f.fetchMock;
+ try{const m=await manager();const moved=await m.moveProjectToClient('album','New Artist');assert.equal(moved?.project.id,'album');assert.equal(moved?.project.name,'Keep This Title');assert.deepEqual(moved?.project.parents,['new']);assert.deepEqual(f.files.get('mix')?.parents,['album']);assert.equal(f.files.get('old')?.name,'Old Artist');assert.equal(f.creates,1);await (await manager()).moveProjectToClient('album','New Artist');assert.equal(f.creates,1)}finally{globalThis.fetch=real}
 });
 test('moving to a new client creates only its folder, without rebuilding deleted project subfolders',async()=>{
  const real=globalThis.fetch,f=fixture([{id:'old',name:'Old Artist',mimeType:DRIVE_FOLDER},{id:'album',name:'Album',mimeType:DRIVE_FOLDER,parents:['old']},{id:'master',name:'Master.wav',mimeType:'audio/wav',parents:['album']}]);globalThis.fetch=f.fetchMock;
- try{const result=await (await manager()).moveProjectToClient('album','New Artist');assert.equal(result?.parent.name,'New Artist');assert.equal(f.creates,1);assert.deepEqual(f.files.get('master')?.parents,['album']);assert(![...f.files.values()].some(f=>f.name==='EDITS'));f.files.get('album')!.trashed=true;assert.equal(await (await manager()).moveProjectToClient('album','Another Artist'),null);assert.equal(f.creates,1);f.files.delete('album');await assert.rejects((await manager()).moveProjectToClient('album','Another Artist'));assert.equal(f.creates,1)}finally{globalThis.fetch=real}
+ try{const result=await (await manager()).moveProjectToClient('album','New Artist');assert.equal(result?.parent.name,'New Artist');assert.equal(f.creates,2);assert.deepEqual(f.files.get('master')?.parents,['album']);assert(![...f.files.values()].some(f=>f.name==='EDITS'));f.files.get('album')!.trashed=true;assert.equal(await (await manager()).moveProjectToClient('album','Another Artist'),null);assert.equal(f.creates,2);f.files.delete('album');await assert.rejects((await manager()).moveProjectToClient('album','Another Artist'));assert.equal(f.creates,2)}finally{globalThis.fetch=real}
+});
+test('workspace directory only returns registered live client folders with their current names',async()=>{
+ const real=globalThis.fetch,f=fixture([{id:'private',name:'Personal',mimeType:DRIVE_FOLDER},{id:'notes',name:'Notes',mimeType:'text/plain'}]);globalThis.fetch=f.fetchMock;
+ try{
+  const m=await manager();
+  const a=await m.project({id:'a',client:'Artist',name:'Album'});
+  await m.project({id:'b',client:'Artist',name:'Another album'});
+  const b=await m.project({id:'c',client:'Former client',name:'Older album'});
+  f.files.delete(b.file.parents![0]);f.files.get(a.file.parents![0])!.name='New artist name';
+  const count=f.creates;
+  const files=await listClientFolders(m.api,new AbortController().signal);
+  assert.deepEqual(files.map(x=>x.name),['New artist name']);assert.equal(f.creates,count);
+ }finally{globalThis.fetch=real}
+});
+test('migration preserves registered client IDs, skips trash and leaves other root folders alone',async()=>{
+ const real=globalThis.fetch,f=fixture(['artist','personal','trashed'].map(id=>({id,name:id,parents:['root-id'],mimeType:DRIVE_FOLDER,trashed:id==='trashed'})),['artist','trashed']);globalThis.fetch=f.fetchMock;
+ try{await (await manager()).organize();const master=[...f.files.values()].find(f=>f.name==='Record Room')!;
+ assert.deepEqual(f.files.get('artist')?.parents,[master.id]);for(const id of ['personal','trashed'])assert.deepEqual(f.files.get(id)?.parents,['root-id']);
+ await (await manager()).organize();const created=await (await manager()).project({id:'new',client:'New artist',name:'First song'});assert.deepEqual(f.files.get(created.file.parents![0])?.parents,[master.id]);
+ assert.equal([...f.files.values()].filter(f=>f.name==='Record Room').length,1)
+ }finally{globalThis.fetch=real}
 });

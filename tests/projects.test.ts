@@ -223,3 +223,19 @@ test('client changes queue a Drive move and unrelated edits preserve the pending
  assert.equal(driveClientPendingAfterSave({...p,driveClientPending:true},{...p,driveClientPending:false}),false);
  assert.equal(driveClientPendingAfterSave(undefined,p),undefined);
 });
+test('priority changes queue order only when selected',()=>{
+ const high={...p,id:'high',priority:5,priorityEnabled:true},low={...p,id:'low',priority:1,priorityEnabled:true};
+ assert.deepEqual(rankProjects([low,p,high],now).map(r=>r.id),['high','p','low']);
+ assert.equal(score({...high,priorityEnabled:false},now),score(p,now));
+});
+test('a held production deadline stops counting while its payment due date keeps running',async()=>{
+ const {paymentStatus}=await import('../lib/projects.ts');const held={...p,onHold:true,deliveredAt:'2026-09-01T12:00:00Z'};
+ assert.equal(daysLeft(held,now),Infinity);assert.equal(paymentStatus(held,now).state,'overdue');assert.equal(daysLeft({...held,onHold:false},now),3);
+});
+test('overdubs start empty, accept custom instruments, and preserve legacy guitar selections',async()=>{
+ const {newOverdub,instrumentName}=await import('../lib/projects.ts');const fresh=newOverdub();assert.equal(instrumentName(fresh),'');
+ const od={...fresh,client:'Artist',name:'Song',songs:[{...fresh.songs[0],name:'Song'}]};
+ assert.equal(instrumentName(ProjectSchema.parse({...od,instrumentType:'Pedal steel'})),'Pedal steel');
+ assert.equal(instrumentName(ProjectSchema.parse({...od,guitarType:'Both'})),'Acoustic + electric guitar');
+ assert.equal(ProjectSchema.safeParse({...od,instrumentType:' '}).success,false)
+});

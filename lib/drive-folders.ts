@@ -10,15 +10,57 @@ export async function folderRequest<T>(method:string,body?:unknown):Promise<T>{
  const r=await fetch('/api/drive/folders',{method,headers:body?{'Content-Type':'application/json'}:undefined,body:body?JSON.stringify(body):undefined,cache:'no-store'});
  const data=await r.json() as T&{error?:string};if(!r.ok)throw new Error(data.error||'Could not save Drive folder setup.');return data as T;
 }
+export async function listClientFolders(api:DriveApi,signal:AbortSignal) {
+ const about=await (await api.request('about?fields=user(permissionId)',{signal})).json() as {user?:{permissionId?:string}};
+ const account=about.user?.permissionId;
+ if(!account)throw new Error('Could not identify your Google Drive account.');
+ const records=await folderRequest<FolderReservation[]>('GET');
+ const matches=await Promise.all(records.filter(r=>r.account===account).map(async r=>
+  r.id===await folderKey(account,'client:'+normalizeFolderName(r.name))?r.folderId:null));
+ const ids=[...new Set(matches.filter((id):id is string=>id!==null))],files:DriveFile[]=[];
+ for(let i=0;i<ids.length;i+=6){
+  signal.throwIfAborted();
+  const batch=await Promise.all(ids.slice(i,i+6).map(async id=>{
+   try{return await api.get(id,signal)}catch(e){if(e instanceof DriveError&&(e.status===404||(e.status===403&&!/limit|quota/i.test(e.message))))return null;throw e}
+  }));
+  for(const file of batch)if(file&&!file.trashed&&file.mimeType===DRIVE_FOLDER)files.push(file);
+ }
+ return files.sort((a,b)=>a.name.localeCompare(b.name));
+}
 /** Supabase elects one pre-generated Drive ID before any create request is sent. */
 export class DriveFolderSetup{
  api:DriveApi;account='';root='';records=new Map<string,FolderReservation>();verified=new Map<string,DriveFile>();
- constructor(api:DriveApi){this.api=api}
+ folderNames:string[];constructor(api:DriveApi,folderNames=['EDITS','MIXES','MASTERS']){this.api=api;this.folderNames=folderNames}
  async initialize(){
   const about=await (await this.api.request('about?fields=user(permissionId)')).json() as {user:{permissionId:string}};
   if(!about.user?.permissionId)throw new Error('Could not identify your Google Drive account.');this.account=about.user.permissionId;
   this.root=(await this.api.get('root')).id;
   const records=await folderRequest<FolderReservation[]>('GET');for(const record of records)if(record.account===this.account)this.records.set(record.id,record);
+ }
+ async master(){return (await this.ensure('workspace:root','Record Room',this.root)).file}
+ async relocate(file:DriveFile,parent:string){
+  if(file.parents?.includes(parent))return file;
+  if(file.id===parent)throw Error('Client folder and workspace folder must differ.');
+  const params=new URLSearchParams({supportsAllDrives:'true',fields:DRIVE_FIELDS,addParents:parent});
+  if(file.parents?.length)params.set('removeParents',file.parents.join(','));
+  const moved=await (await this.api.request('files/'+encodeURIComponent(file.id)+'?'+params,{method:'PATCH',headers:{'Content-Type':'application/json'},body:'{}'})).json() as DriveFile;
+  this.verified.set(moved.id,moved);return moved
+ }
+ async organize(){
+  const clients=[];
+  for(const r of this.records.values())if(r.id===await folderKey(this.account,'client:'+normalizeFolderName(r.name)))clients.push(r.folderId);
+  if(!clients.length)return;
+  const root=await this.master();if(root.appProperties?.rrOrganized==='1')return;
+  for(const id of new Set(clients)){
+   let f:DriveFile;try{f=await this.api.get(id)}catch(e){if(e instanceof DriveError&&e.status===404)continue;throw e}
+   if(!f.trashed&&f.mimeType===DRIVE_FOLDER)await this.relocate(f,root.id)
+  }
+  await this.api.request('files/'+encodeURIComponent(root.id)+'?supportsAllDrives=true',{method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify({appProperties:{rrOrganized:'1'}})})
+ }
+ async client(name:string){
+  const master=await this.master();
+  const r=await this.ensure('client:'+normalizeFolderName(name),name.trim(),master.id,true);
+  return {...r,file:await this.relocate(r.file,master.id)}
  }
  async find(name:string,parent?:string){
   let pageToken:string|undefined;
@@ -32,7 +74,7 @@ export class DriveFolderSetup{
  async ensure(key:string,name:string,parent:string,client=false):Promise<{file:DriveFile;reservation:FolderReservation}>{
   const id=await folderKey(this.account,key);let reservation=this.records.get(id);
   if(!reservation){
-   const existing=await this.find(name,client?undefined:parent);
+   const existing=key==='workspace:root'?undefined:await this.find(name,parent);
    const generated=existing?existing.id:((await (await this.api.request('files/generateIds?count=1&space=drive&type=files')).json()) as {ids:string[]}).ids[0];
    if(!generated)throw new Error('Google could not reserve a folder ID. Please retry.');
    reservation=await folderRequest<FolderReservation>('PUT',{id,account:this.account,folderId:generated,parent:existing?.parents?.[0]||parent,name,mayCreate:!existing});
@@ -67,7 +109,7 @@ export class DriveFolderSetup{
    const parent=await this.api.get(parentId);
    if(!parent.trashed&&normalizeFolderName(parent.name)===normalizeFolderName(clientName))return {project,parent};
   }
-  const {file:parent}=await this.ensure('client:'+normalizeFolderName(clientName),clientName.trim(),this.root,true);
+  const {file:parent}=await this.client(clientName);
   if(parent.id===project.id)throw new Error('The client folder cannot be the project folder itself.');
   if(normalizeFolderName(parent.name)!==normalizeFolderName(clientName))throw new Error('The saved client folder has been renamed in Drive. Restore its client name before moving this project.');
   const params=new URLSearchParams({supportsAllDrives:'true',fields:DRIVE_FIELDS,addParents:parent.id});
@@ -77,9 +119,9 @@ export class DriveFolderSetup{
   return {project:moved,parent};
  }
  async project(project:{id:string;client:string;name:string}){
-  const client=await this.ensure('client:'+normalizeFolderName(project.client),project.client.trim(),this.root,true);
+  const client=await this.client(project.client);
   const folder=await this.ensure('project:'+project.id,project.name.trim(),client.file.id);
-  for(const name of ['EDITS','MIXES','MASTERS'])await this.ensure('child:'+folder.file.id+':'+name,name,folder.file.id);
+  for(const name of this.folderNames)await this.ensure('child:'+folder.file.id+':'+name,name,folder.file.id);
   return folder;
  }
 }
