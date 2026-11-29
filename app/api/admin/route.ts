@@ -1,0 +1,3 @@
+import {serverAuth} from '@/lib/rr-server';
+export async function GET(){const db=await serverAuth();const {data,error}=await db.rpc('rr_manage_accounts');return Response.json(error?{error:'Owner access required.'}:data,{status:error?403:200,headers:{'Cache-Control':'no-store'}})}
+export async function POST(req:Request){const body=await req.json();if(!['delete','ban','unban'].includes(body.action))return new Response(null,{status:400});const {data,error}=await (await serverAuth()).rpc('rr_manage_accounts',{p_action:body.action,p_id:body.id||null,p_email:body.email||null});return Response.json(error?{error:'Could not change this account.'}:data,{status:error?403:200})}
