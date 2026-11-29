@@ -11,7 +11,7 @@ export async function exportRecapCard(data:Recap,sample=false){
  text(sample?'SAMPLE DATA / FICTIONAL STUDIO':'ANNUAL STUDIO RECAP',36,486,9,muted);
  const counts=[['SINGLES',data.counts.Single],['EPS',data.counts.EP],['LPS',data.counts.LP],['OVERDUBS',data.counts.Overdub]];
  counts.forEach(([label,n],i)=>{const x=36+i*222;page.drawRectangle({x,y:388,width:210,height:76,color:panel});text(String(n),x+14,419,29,accent,true,160);text(String(label),x+14,402,9,muted,true)});
- const duration=(r:Recap['fastest'])=>r?r.name+' / '+r.days.toFixed(1)+' days':'Not available - no recorded start dates';
+ const duration=(r:Recap['fastest'])=>r?r.name+' / '+Math.round(r.days)+' days':'Not available - no recorded start dates';
  const money=new Intl.NumberFormat('en-US',{style:'currency',currency:'USD'}).format(data.fees);
  const rows=[['PRODUCTION INCOME',money+' / reimbursements excluded'],['MOST FREQUENT CLIENT',data.topClient],['HIGHEST-PAYING CLIENT',data.topPaying],['FASTEST PROJECT',duration(data.fastest)],['LONGEST PROJECT',duration(data.longest)]];
  rows.forEach(([label,value],i)=>{const y=340-i*47;if(i%2===0)page.drawRectangle({x:36,y:y-14,width:888,height:43,color:panel});text(label,50,y+2,9,muted,true,220);text(value,290,y,14,i===0?accent:ink,i===0,615)});

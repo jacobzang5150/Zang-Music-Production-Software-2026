@@ -5,7 +5,7 @@ export default function YearRecap({year,close,sample}:{year:number;close:()=>voi
  const [data,set]=useState<Recap|null>(sample||null),[error,err]=useState(''),[slide,step]=useState(0);
  useEffect(()=>{if(sample){set(sample);return}fetch('/api/recap?year='+year+'&tz='+encodeURIComponent(Intl.DateTimeFormat().resolvedOptions().timeZone),{cache:'no-store'}).then(async r=>{const d=await r.json() as Recap&{error?:string};if(!r.ok)throw Error(d.error);set(d)}).catch(e=>err(e.message))},[year,sample]);
  const money=(n:number)=>new Intl.NumberFormat(undefined,{style:'currency',currency:'USD'}).format(n);
- const duration=(d:Recap['fastest'])=>d?d.name+' · '+d.days.toFixed(1)+' days':'No recorded start dates';
+ const duration=(d:Recap['fastest'])=>d?d.name+' · '+Math.round(d.days)+' days':'No recorded start dates';
  const slides=data?[['Your year in Record Room',String(year)],['Records delivered',data.counts.Single+' singles · '+data.counts.EP+' EPs · '+data.counts.LP+' LPs · '+data.counts.Overdub+' overdubs'],['Your most frequent client',data.topClient],['Your production income',money(data.fees)],['Your highest-paying client',data.topPaying],['Your fastest project',duration(data.fastest)],['Your longest project',duration(data.longest)],['Behind the numbers',data.method+' '+data.missing+' paid projects without invoices; '+data.unknownDuration+' projects without usable start dates.']]:[];
  async function download(){if(!data)return;try{
  const {exportRecapCard}=await import('@/lib/recap-card');const bytes=await exportRecapCard(data,!!sample);
