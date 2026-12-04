@@ -1,6 +1,5 @@
 'use client';
 import {createContext,useContext,useEffect,useState,useRef,type FormEvent,type ReactNode} from 'react';
-import AccountAdmin from './account-admin';
 import {X,Pencil} from 'lucide-react';
 import {profilePhoto} from '@/lib/profile-photo';
 import {browserAuth} from '@/lib/rr-browser';
@@ -63,6 +62,6 @@ export default function RecordRoom({children}:{children:ReactNode}){
  {(step==='login'||step==='signup')&&<>{googleEnabled&&<button disabled={busy} onClick={()=>run(async()=>{const r=await browserAuth().auth.signInWithOAuth({provider:'google',options:{redirectTo:location.origin+'/auth/callback'}});if(r.error)throw r.error})}>Continue with Google</button>}<button onClick={()=>go(step==='login'?'signup':'login')}>{step==='login'?'Create an account':'Already registered? Sign in'}</button>{step==='login'&&<button onClick={()=>go('recover')}>Forgot password?</button>}</>}
  {step==='verify'&&<button disabled={busy||clock<resendAt} onClick={()=>run(async()=>{const {error}=await browserAuth().auth.resend({type:'signup',email,options:{emailRedirectTo:location.origin+'/auth/callback'}});if(error)throw error;setResendAt(Date.now()+60000);err('A new confirmation link has been sent.')})}>{clock<resendAt?'Resend available in '+Math.ceil((resendAt-clock)/1000)+'s':'Resend confirmation link'}</button>}
  {['recover','verify','recoveryCode'].includes(step)&&<button onClick={()=>go('login')}>Back to sign in</button>}
- {step==='settings'&&<><AccountAdmin/><button onClick={()=>del(!deleting)}>Delete account and workspace</button>{deleting&&<label>This permanently deletes your Record Room data. Drive files stay in Google Drive. Type {accountEmail} to confirm.<input value={confirmation} onChange={e=>confirmEmail(e.target.value)}/><button disabled={busy||confirmation!==accountEmail} onClick={()=>run(async()=>{await api('/api/account','DELETE',{confirm:confirmation});forgetDriveToken();await browserAuth().auth.signOut({scope:'local'});location.replace('/')})}>Permanently delete</button></label>}</>}
+ {step==='settings'&&<><button onClick={()=>del(!deleting)}>Delete account and workspace</button>{deleting&&<label>This permanently deletes your Record Room data. Drive files stay in Google Drive. Type {accountEmail} to confirm.<input value={confirmation} onChange={e=>confirmEmail(e.target.value)}/><button disabled={busy||confirmation!==accountEmail} onClick={()=>run(async()=>{await api('/api/account','DELETE',{confirm:confirmation});forgetDriveToken();await browserAuth().auth.signOut({scope:'local'});location.replace('/')})}>Permanently delete</button></label>}</>}
  {['setup','settings','blocked'].includes(step)&&<button disabled={busy} onClick={()=>run(logout)}>Sign out</button>}</section></main>}</Studio.Provider>
 }
