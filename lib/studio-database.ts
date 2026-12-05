@@ -151,7 +151,7 @@ export async function operate(claims:StudioRequest,secret:string,url:string,seed
           // Initialization is idempotent; opening a legacy project also creates its budget.
           try{await fetch(root+'studio_budgets?on_conflict=owner,id',{method:'POST',headers:{...headers,Prefer:'resolution=ignore-duplicates'},body:JSON.stringify({owner:claims.owner,id:p.id,data:await seedBudget(p as Project),revision:1})});}catch{console.warn('Budget initialization deferred until first open');}
         }
-        const inserted=resource==='projects'?await r.json():[];return reply({...p,revision:claims.action==='import'?revision:1,...(resource==='projects'?{createdAt:inserted[0]?.created_at??null}:{})});
+        const inserted=resource==='projects'?await r.json() as {created_at?:string|null}[]:[];return reply({...p,revision:claims.action==='import'?revision:1,...(resource==='projects'?{createdAt:inserted[0]?.created_at??null}:{})});
       }
       const r=await fetch(root+table+'?'+q,{method:'PATCH',headers,body:JSON.stringify({data:p,revision:revision!+1})});if(!r.ok)throw new Error('Database update failed');const rows=await r.json() as any[];
       return rows.length?reply({...p,revision:revision!+1,...(resource==='projects'?{createdAt:rows[0].created_at??null}:{})}):reply({error:'This record changed in another tab. Reload before editing.'},409);
