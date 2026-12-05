@@ -27,6 +27,6 @@ export default function InvoiceSettingsEditor({value, onChange, payee}: {value: 
         </section>;
       })}
     </fieldset>
-    <section className="invoice-footer-preview" aria-label="Invoice footer preview"><h3>Terms and Conditions</h3>{preview.length ? preview.map((line, index) => <p key={index}>{line.text}</p>) : <p className="invoice-settings-hint">No terms or payment handles selected.</p>}</section>
+    <section className="invoice-footer-preview" aria-label="Invoice footer preview"><h3>Terms and Conditions</h3>{preview.length ? preview.map((line, index) => <p key={index}>{line.url?<a href={line.url} target="_blank" rel="noopener noreferrer">{line.text}</a>:line.text}</p>) : <p className="invoice-settings-hint">No terms or payment handles selected.</p>}</section>
   </div>;
 }
