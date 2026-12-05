@@ -79,7 +79,7 @@ export async function operate(claims:StudioRequest,secret:string,url:string,seed
     }
     if(claims.action==='list'){
       const records=[];
-      for(let offset=0;;offset+=500){const q=base();q.set('order','id.asc');q.set('limit','500');q.set('offset',String(offset));const rows=await getRows(table,q);records.push(...rows.map((r:{data:object;revision:number})=>({...r.data,revision:r.revision})));if(rows.length<500)break;}
+      for(let offset=0;;offset+=500){const q=base();q.set('order','id.asc');q.set('limit','500');q.set('offset',String(offset));const rows=await getRows(table,q);records.push(...rows.map(r=>({...r.data,revision:r.revision,...(resource==='projects'?{createdAt:r.created_at??null}:{})})));if(rows.length<500)break;}
       return reply(records);
     }
     if(resource==='driveAuth'){
@@ -151,10 +151,10 @@ export async function operate(claims:StudioRequest,secret:string,url:string,seed
           // Initialization is idempotent; opening a legacy project also creates its budget.
           try{await fetch(root+'studio_budgets?on_conflict=owner,id',{method:'POST',headers:{...headers,Prefer:'resolution=ignore-duplicates'},body:JSON.stringify({owner:claims.owner,id:p.id,data:await seedBudget(p as Project),revision:1})});}catch{console.warn('Budget initialization deferred until first open');}
         }
-        return reply({...p,revision:claims.action==='import'?revision:1});
+        const inserted=resource==='projects'?await r.json():[];return reply({...p,revision:claims.action==='import'?revision:1,...(resource==='projects'?{createdAt:inserted[0]?.created_at??null}:{})});
       }
       const r=await fetch(root+table+'?'+q,{method:'PATCH',headers,body:JSON.stringify({data:p,revision:revision!+1})});if(!r.ok)throw new Error('Database update failed');const rows=await r.json() as any[];
-      return rows.length?reply({...p,revision:revision!+1}):reply({error:'This record changed in another tab. Reload before editing.'},409);
+      return rows.length?reply({...p,revision:revision!+1,...(resource==='projects'?{createdAt:rows[0].created_at??null}:{})}):reply({error:'This record changed in another tab. Reload before editing.'},409);
     }
     if(claims.action==='delete'){
       if(typeof claims.id!=='string'||!Number.isInteger(claims.revision)||claims.revision!<1)return reply({error:'Invalid request'},400);
