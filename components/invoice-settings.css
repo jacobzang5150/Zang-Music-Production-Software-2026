@@ -4,3 +4,4 @@
 .invoice-footer-preview p{color:inherit}
 
 .invoice-footer-preview a{color:inherit;text-decoration:none}.invoice-footer-preview a:hover{text-decoration:underline}
+.invoice-footer-preview .invoice-preview-pending{opacity:.6;font-style:italic}

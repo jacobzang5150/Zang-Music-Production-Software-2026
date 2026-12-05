@@ -1,10 +1,10 @@
 export const currentRelease = {
-  id: '2026-12-05-invoice-settings-refined',
-  title: 'Invoice settings, refined',
+  id: '2026-12-05-live-invoice-preview',
+  title: 'Invoice previews update as you edit',
   items: [
-    'Find Invoice settings below Google Drive settings and above Save settings.',
-    'Preview your invoice footer in the same Copperplate and Arian fonts as your PDF.',
-    'Payment handles are clickable; account URLs stay hidden on invoices.',
+    'Selected payment accounts appear immediately in the footer preview.',
+    'Incomplete account details are shown as placeholders, with a clear prompt to finish them.',
+    'Account links pasted without https:// are completed automatically.',
   ],
 };
 // Every published deployment gets a fresh notice, even for a small follow-up fix.

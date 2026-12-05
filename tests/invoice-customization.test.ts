@@ -6,7 +6,7 @@ import {createInvoice, InvoiceSchema, invoiceTotals} from '../lib/invoice.ts';
 import {rebaseInvoiceEdits} from '../lib/invoice-autosave.ts';
 import {invoiceHtml, invoicePrintRows} from '../lib/invoice-print.ts';
 import {generateInvoicePdf} from '../lib/invoice-pdf.ts';
-import {defaultInvoiceSettings, invoiceFooter, invoiceSettingsSchema, isPaymentLink, paymentHandle} from '../lib/invoice-settings.ts';
+import {defaultInvoiceSettings, invoiceFooter, invoiceSettingsSchema, isPaymentLink, normalizePaymentLink, paymentHandle, paymentServices} from '../lib/invoice-settings.ts';
 import {settingsSchema, defaults} from '../lib/rr-settings.ts';
 import {newProject} from '../lib/projects.ts';
 
@@ -55,6 +55,27 @@ test('only selected terms and payment handles print, with payee substitution',()
   assert.deepEqual(invoiceFooter('Jacob Zang',settings).map(x=>x.text),['Checks made payable to Jacob Zang','Venmo: @Zang-Jacob']);
   const html=invoiceHtml(invoice,false,settings);
   assert(html.includes('href="https://venmo.com/u/Zang-Jacob"'));assert(!html.includes('@hidden'));assert(!html.includes('Payment due within'));
+});
+test('checking each payment account updates the preview before account details are complete',()=>{
+  for(const service of paymentServices){
+    const settings=structuredClone(defaultInvoiceSettings);
+    const before=invoiceFooter('Jacob Zang',settings,true).length;
+    settings.payments[service].show=true;
+    const selected=invoiceFooter('Jacob Zang',settings,true);
+    assert.equal(selected.length,before+1);assert(selected.at(-1)!.pending);assert(!selected.at(-1)!.url);
+    assert.equal(invoiceFooter('Jacob Zang',settings).length,before);
+    settings.payments[service].handle=service==='cashapp'?'$example':'@example';
+    assert(invoiceFooter('Jacob Zang',settings,true).at(-1)!.text.includes(settings.payments[service].handle));
+    settings.payments[service].show=false;
+    assert.equal(invoiceFooter('Jacob Zang',settings,true).length,before);
+  }
+});
+test('pasted account links without a scheme are completed without accepting unrelated destinations',()=>{
+  assert.equal(normalizePaymentLink('venmo','venmo.com/u/example'),'https://venmo.com/u/example');
+  assert.equal(normalizePaymentLink('paypal','www.paypal.me/example'),'https://www.paypal.me/example');
+  assert.equal(normalizePaymentLink('cashapp','cash.app/$example'),'https://cash.app/$example');
+  assert.equal(normalizePaymentLink('venmo','evil.example/name'),'evil.example/name');
+  assert.equal(normalizePaymentLink('venmo',''),'');
 });
 test('PDF supports multiple pages of notes and terms and embeds payment links',async()=>{
   const settings=structuredClone(defaultInvoiceSettings);

@@ -41,11 +41,20 @@ export const defaultInvoiceSettings: InvoiceSettings = {
     cashapp: {url: '', handle: '', show: false},
   },
 };
-export function invoiceFooter(payee: string, settings: InvoiceSettings = defaultInvoiceSettings) {
+export function normalizePaymentLink(service: PaymentService, value: string) {
+  const trimmed=value.trim();
+  const candidate=/^https?:\/\//i.test(trimmed)?trimmed:'https://'+trimmed;
+  return isPaymentLink(service,candidate)?candidate:trimmed;
+}
+export function invoiceFooter(payee: string, settings: InvoiceSettings = defaultInvoiceSettings, preview = false): {text:string;url?:string;pending?:boolean}[] {
   const terms = settings.terms.filter(term => term.enabled && term.text.trim()).map(term => ({text: term.text.trim().replaceAll('{payee}', payee), url: undefined as string | undefined}));
-  const payments = paymentServices.flatMap(service => {
+  const payments = paymentServices.flatMap((service):{text:string;url?:string;pending?:boolean}[] => {
     const payment = settings.payments[service];
-    return payment.show && payment.handle && isPaymentLink(service, payment.url) ? [{text: paymentNames[service] + ': ' + payment.handle, url: payment.url}] : [];
+    if(!payment.show)return [];
+    const url=normalizePaymentLink(service,payment.url);
+    const handle=payment.handle.trim()||paymentHandle(service,url);
+    if(preview)return [{text:paymentNames[service]+': '+(handle||(service==='cashapp'?'$yourname':'@yourname')),url:isPaymentLink(service,url)?url:undefined,pending:!handle||!isPaymentLink(service,payment.url)}];
+    return handle && isPaymentLink(service, payment.url) ? [{text: paymentNames[service] + ': ' + handle, url: payment.url}] : [];
   });
   return [...terms, ...payments];
 }
