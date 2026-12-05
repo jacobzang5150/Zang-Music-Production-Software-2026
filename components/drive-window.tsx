@@ -7,7 +7,7 @@ import {DriveApi,DriveError,DRIVE_FOLDER,parseDriveLink,driveFileUrl,isAudio,isT
 import {prepareDrive,connectDrive,currentDriveToken,forgetDriveToken,disconnectDrive,restoreDriveConnection,pickDriveFolder,type DriveConfig} from '@/lib/google-drive-browser';
 
 import {connectDriveHistory} from '@/lib/drive-history';
-import {DriveUploadQueue} from '@/lib/drive-upload-queue';
+import {backgroundDriveUploads,observeDriveUploads,addDriveUploads} from '@/lib/drive-upload-queue';
 import {uploadBatchPercent} from '@/lib/drive-upload-progress';
 
 import {listClientFolders} from '@/lib/drive-folders';
@@ -32,7 +32,7 @@ export default function DriveWindow({url,onClose,onLinkChange,managed=false,clie
  const folder=trail.at(-1);
  const driveHistory=useRef<ReturnType<typeof connectDriveHistory>|null>(null);
  const [canBack,setCanBack]=useState(false),[canForward,setCanForward]=useState(false);
- const uploadQueue=useRef<DriveUploadQueue|null>(null);
+ const uploadQueue=useRef(backgroundDriveUploads());
  const uploadAccepting=!!token&&(!operation||!!uploadBatch&&!uploadBatch.replacing)&&!picking;
  const navRef=useRef<(path:DriveFile[])=>void>(()=>{});navRef.current=path=>{void listFolder(path.at(-1)!,path,undefined,true)};
  const navigationBusy=(!!operation&&(!uploadBatch||uploadBatch.replacing))||picking;
@@ -59,7 +59,7 @@ export default function DriveWindow({url,onClose,onLinkChange,managed=false,clie
   };
   const leaving=(e:BeforeUnloadEvent)=>{if(operationRef.current||dirtyRef.current){e.preventDefault();e.returnValue=''}};
   document.addEventListener('keydown',key,true);window.addEventListener('beforeunload',leaving);
-  return()=>{alive.current=false;request.current++;readController.current?.abort();writeController.current?.abort();uploadQueue.current?.cancel();mediaController.current?.abort();if(objectUrl.current)URL.revokeObjectURL(objectUrl.current);document.body.style.overflow=overflow;document.removeEventListener('keydown',key,true);window.removeEventListener('beforeunload',leaving);previous?.focus()};
+  return()=>{alive.current=false;request.current++;readController.current?.abort();writeController.current?.abort();mediaController.current?.abort();if(objectUrl.current)URL.revokeObjectURL(objectUrl.current);document.body.style.overflow=overflow;document.removeEventListener('keydown',key,true);window.removeEventListener('beforeunload',leaving);previous?.focus()};
  },[]);
  useEffect(()=>{
   const renamed=(event:Event)=>{
@@ -77,6 +77,16 @@ export default function DriveWindow({url,onClose,onLinkChange,managed=false,clie
   window.addEventListener('mousedown',mouse,true);window.addEventListener('mouseup',mouse,true);window.addEventListener('auxclick',mouse,true);
   return()=>{history.dispose();driveHistory.current=null;window.removeEventListener('mousedown',mouse,true);window.removeEventListener('mouseup',mouse,true);window.removeEventListener('auxclick',mouse,true)};
  },[]);
+ useEffect(()=>observeDriveUploads({changed:state=>{
+    if(!alive.current)return;
+    operationRef.current=state.active;
+    setOperation(state.active?'Uploading '+state.name:'');setPercent(state.percent);
+    setUploadBatch(state.active?{total:state.total,completed:state.completed,replacing:false}:null);
+    if(!state.active&&state.total>0)setNotice(`${state.completed-state.failed} files uploaded${state.failed?`; ${state.failed} failed`:''}.`);
+   },failed:failure,finished:job=>{
+    if(!alive.current)return;const current=view.current;
+    if(current.folder?.id===job.destination.id&&!current.media)void listFolder(current.folder,current.trail);
+   }}),[]);
  async function setup(){setConfigLoading(true);setError('');try{const c=await prepareDrive();if(alive.current)setConfig(c)}catch(e){if(alive.current)setError((e as Error).message)}finally{if(alive.current)setConfigLoading(false)}}
  useEffect(()=>{void setup();const auth=()=>setToken(currentDriveToken());window.addEventListener('session-drive-auth',auth);void restoreDriveConnection().finally(()=>setRestoring(false));return()=>window.removeEventListener('session-drive-auth',auth)},[]);
  function failure(e:unknown){if(!alive.current||(e as Error).name==='AbortError')return;if(e instanceof DriveError&&e.status===401){forgetDriveToken();setToken(null);void restoreDriveConnection()}setError((e as Error).message||'Something went wrong. Please retry.')}
@@ -139,18 +149,8 @@ export default function DriveWindow({url,onClose,onLinkChange,managed=false,clie
   if(!target){
    if(operationRef.current&&!uploadQueue.current?.running)return;
    const client=api.current;
-   if(!uploadQueue.current)uploadQueue.current=new DriveUploadQueue(state=>{
-    if(!alive.current)return;
-    operationRef.current=state.active;
-    setOperation(state.active?'Uploading '+state.name:'');setPercent(state.percent);
-    setUploadBatch(state.active?{total:state.total,completed:state.completed,replacing:false}:null);
-    if(!state.active)setNotice(`${state.completed-state.failed} files uploaded${state.failed?`; ${state.failed} failed`:''}.`);
-   },failure,job=>{
-    if(!alive.current)return;const current=view.current;
-    if(current.folder?.id===job.destination.id&&!current.media)void listFolder(current.folder,current.trail);
-   });
    setError('');setNotice('');
-   uploadQueue.current.add(selected.map(file=>({file,destination:destination!,run:(progress,signal)=>client.upload(file,destination!.id,progress,signal)})));
+   addDriveUploads(selected.map(file=>({file,destination:destination!,run:(progress,signal)=>client.upload(file,destination!.id,progress,signal)})));
    return;
   }
   if(operationRef.current)return;
@@ -239,7 +239,7 @@ export default function DriveWindow({url,onClose,onLinkChange,managed=false,clie
    {mediaLoading?<div className="drive-empty">Loading file…</div>:media.url?<div className="drive-audio"><Music2 size={56}/><audio key={media.url} controls preload="metadata" src={media.url} onError={()=>setError('Your browser cannot play this audio format. Open it in Google Drive or download the file.')} aria-label={'Play '+media.file.name}/><a className="secondary" href={media.url} download={media.file.name}><Download size={16}/> Download</a></div>:media.text!==undefined?<div className="drive-text-editor"><textarea aria-label={'Edit '+media.file.name} value={textDraft} readOnly={!media.file.capabilities?.canEdit} disabled={!!operation} onChange={e=>setTextDraft(e.target.value)}/><button className="primary" disabled={busy||!mediaDirty||!media.file.capabilities?.canEdit} onClick={saveText}>Save file changes</button></div>:<><iframe title={'Preview '+media.file.name} src={'https://drive.google.com/file/d/'+encodeURIComponent(media.file.id)+'/preview'+(media.file.resourceKey?'?resourcekey='+encodeURIComponent(media.file.resourceKey):'')} allow="autoplay; fullscreen" referrerPolicy="strict-origin-when-cross-origin"/><p className="drive-preview-hint">If Google cannot preview this file, use Open in Google. Google Docs and Sheets use Google’s own editors.</p></>}
    {!media.file.mimeType.startsWith('application/vnd.google-apps.')&&media.file.capabilities?.canEdit&&<div className="drive-replace"><button className="secondary" disabled={busy} onClick={()=>replaceInput.current?.click()}>Replace file contents</button><input ref={replaceInput} type="file" hidden onChange={e=>{const file=e.target.files?.[0];e.target.value='';if(file)setReplacement({target:media.file,file})}}/>{replacement&&<div><p>Replace the contents of <strong>{replacement.target.name}</strong> with <strong>{replacement.file.name}</strong>?</p><button className="secondary" disabled={busy} onClick={()=>setReplacement(null)}>Cancel</button><button className="primary" disabled={busy} onClick={()=>transfer([replacement.file],replacement.target)}>Replace contents</button></div>}</div>}
   </div>:<div className="drive-file-browser"><input className="drive-search" type="search" aria-label="Filter files in this folder" placeholder="Filter this folder…" value={query} onChange={e=>setQuery(e.target.value)}/><div className="drive-file-list" aria-busy={loading}>{loading&&!files.length?<div className="drive-empty">Loading your files…</div>:!shown.length?<div className="drive-empty"><FolderOpen size={38}/><p>{query?'No matching files.':folder?.id===directoryRoot.id?'No client folders yet.':folder?'This folder is empty. Drop files here to upload.':managed?'Your project folders will appear here after automatic setup.':'Choose a project folder to get started.'}</p></div>:shown.map(file=><div className={'drive-file-row'+(dropFolder===file.id?' is-drop-target':'')+(dragFile===file.id?' is-file-dragging':'')} key={file.id} draggable={!busy&&!!folder&&file.mimeType!==DRIVE_FOLDER&&file.capabilities?.canMoveItemWithinDrive===true} onDragStart={e=>startFileDrag(e,file)} onDragEnd={clearDrag} onDragOver={file.mimeType===DRIVE_FOLDER?e=>folderDragOver(e,file):undefined} onDrop={file.mimeType===DRIVE_FOLDER?e=>drop(e,file):undefined} onDragLeave={e=>{if(!e.currentTarget.contains(e.relatedTarget as Node|null))setDropFolder(current=>current===file.id?null:current)}}><button className="drive-file-open" disabled={navigationBusy} onClick={()=>{if(!draggedFile.current)void openFile(file)}}>{file.mimeType===DRIVE_FOLDER?<Folder size={22}/>:isAudio(file)?<Music2 size={22}/>:<FileText size={22}/>}<span><strong>{file.name}</strong><small>{file.mimeType===DRIVE_FOLDER?'Folder':readableSize(file.size)||'Google file'}</small></span></button><button type="button" className="drive-icon-action" aria-label={'Copy link to '+file.name} title={file.mimeType===DRIVE_FOLDER?'Copy folder link':'Copy file link'} onClick={()=>copyItemLink(file)}><Copy size={15}/></button><span className="drive-file-date">{file.modifiedTime?new Date(file.modifiedTime).toLocaleDateString():''}</span><button className="drive-icon-action" disabled={busy||!file.capabilities?.canEdit} aria-label={'Rename '+file.name} onClick={()=>{setRename(file);setName(file.name)}}><Pencil size={15}/></button><button type="button" className="drive-icon-action" disabled={busy||!file.capabilities?.canTrash} aria-label={'Delete '+file.name} title={file.mimeType===DRIVE_FOLDER?'Move folder to Trash':'Delete file (move to Trash)'} onClick={()=>void trashFile(file)}><Trash2 size={15}/></button></div>)}</div>{nextPage&&folder&&<button className="secondary drive-load-more" disabled={navigationBusy||loading} onClick={()=>listFolder(folder,trail,nextPage)}>Load more files</button>}</div>}
-  <div className="drive-window-footer"><span>{folder?.capabilities?.canAddChildren?'Drop uploads onto a folder, or drag a file into a subfolder.':'Access follows your Google Drive permissions.'}</span><span>{operation?'Closing stops unfinished transfers.':'Use the close button or press Esc to close.'}</span></div>
+  <div className="drive-window-footer"><span>{folder?.capabilities?.canAddChildren?'Drop uploads onto a folder, or drag a file into a subfolder.':'Access follows your Google Drive permissions.'}</span><span>{operation?'Uploads continue in the background. Keep this browser tab open.':'Use the close button or press Esc to close.'}</span></div>
   </>}
   {(dragging||dragFile)&&<div className="drive-drop-hint" role="status">{dropFolder?`${dragFile?'Move':'Upload'} to ${files.find(file=>file.id===dropFolder)?.name}`:dragFile?'Drop onto a subfolder to move':folder&&acceptsDrop(folder)?'Drop here to upload, or onto a folder':'Drop onto a writable folder'}</div>}
 
