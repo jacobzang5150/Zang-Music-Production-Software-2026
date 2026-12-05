@@ -1,0 +1,39 @@
+'use client';
+import {useEffect, useRef, useState} from 'react';
+import {X} from 'lucide-react';
+import type {currentRelease} from '@/lib/releases';
+import './whats-new.css';
+
+export default function WhatsNew({enabled}: {enabled: boolean}) {
+  const dialog = useRef<HTMLDialogElement>(null), requested = useRef(false);
+  const [release, setRelease] = useState<typeof currentRelease | null>(null);
+  useEffect(() => {
+    if (!enabled || requested.current) return;
+    let cancelled = false;
+    const check = async () => {
+      if (requested.current || document.visibilityState !== 'visible' || document.querySelector('dialog[open]')) return;
+      requested.current = true;
+      try {
+        const response = await fetch('/api/releases', {method: 'POST', cache: 'no-store'});
+        if (!response.ok) {requested.current=false;return;}
+        const data = await response.json() as {release: typeof currentRelease | null};
+        setRelease(data.release);
+      } catch {requested.current=false;}
+    };
+    void check();
+    const interval=setInterval(() => {if (!cancelled) void check();}, 2000);
+    return () => {cancelled=true;clearInterval(interval);};
+  }, [enabled]);
+  useEffect(() => {
+    if (enabled && release && !dialog.current?.open) dialog.current?.showModal();
+    if (!enabled && dialog.current?.open) dialog.current.close();
+  }, [enabled, release]);
+  function dismiss() {dialog.current?.close();setRelease(null);}
+  if (!release) return null;
+  return <dialog ref={dialog} className="whats-new-dialog" aria-labelledby="whats-new-title" onCancel={e=>{e.preventDefault();dismiss();}}>
+    <button className="whats-new-close" type="button" aria-label="Close what's new" onClick={dismiss}><X size={20}/></button>
+    <p className="whats-new-eyebrow">WHAT’S NEW IN RECORD ROOM</p><h2 id="whats-new-title">{release.title}</h2>
+    <ul>{release.items.map(item=><li key={item}>{item}</li>)}</ul>
+    <button className="primary" type="button" onClick={dismiss}>Got it</button>
+  </dialog>;
+}

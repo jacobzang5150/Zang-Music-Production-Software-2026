@@ -1,8 +1,9 @@
 import fontkit from '@pdf-lib/fontkit';
-import {PDFDocument,PDFName,PDFRawStream,PDFDict,decodePDFRawStream,StandardFonts,rgb,type PDFFont,type PDFPage} from 'pdf-lib';
+import {PDFDocument,PDFString,PDFName,PDFRawStream,PDFDict,decodePDFRawStream,StandardFonts,rgb,type PDFFont,type PDFPage} from 'pdf-lib';
 import {invoiceTotals,type Invoice} from './invoice.ts';
-import {invoiceDate,invoiceFilename,invoiceMoney,invoiceTerms,invoicePrintRows} from './invoice-print.ts';
-export async function generateInvoicePdf(invoice:Invoice,paid=false,brandBytes?:Uint8Array,fonts?:{body:Uint8Array;heading:Uint8Array}):Promise<Uint8Array>{
+import {invoiceFooter,type InvoiceSettings} from './invoice-settings.ts';
+import {invoiceDate,invoiceFilename,invoiceMoney,invoicePrintRows} from './invoice-print.ts';
+export async function generateInvoicePdf(invoice:Invoice,paid=false,brandBytes?:Uint8Array,fonts?:{body:Uint8Array;heading:Uint8Array},settings?:InvoiceSettings):Promise<Uint8Array>{
  const pdf=await PDFDocument.create();pdf.setTitle(invoiceFilename(invoice).slice(0,-4));pdf.setAuthor(invoice.payee);pdf.setSubject(invoice.projectTitle);pdf.setCreator('Record Room');
  pdf.registerFontkit(fontkit);
  const body=await pdf.embedFont(fonts?.body||StandardFonts.Helvetica,{subset:true}),head=await pdf.embedFont(fonts?.heading||StandardFonts.TimesRomanBold,{subset:false});
@@ -34,6 +35,16 @@ export async function generateInvoicePdf(invoice:Invoice,paid=false,brandBytes?:
  const metaEnd=Math.max(178+recipient.length*18,metadataY);
  const titleTop=Math.max(250,metaEnd+16);draw('Invoice',36,titleTop,fontSize.title,head);y=tableHeader(Math.max(334,titleTop+76));
  for(const line of invoicePrintRows(invoice)){
+  if(line.note){
+   const lines=line.descriptions.flatMap(text=>wrap(text,528,fontSize.body));
+   while(lines.length){
+    let available=Math.floor((675-y-14)/14);if(available<1){continuation();available=Math.floor((675-y-14)/14)}
+    const chunk=lines.splice(0,available),height=14+chunk.length*14;
+    if(line.shaded)page.drawRectangle({x:36,y:792-y-height,width:540,height,color:rgb(.927,.927,.927)});
+    chunk.forEach((text,i)=>draw(text,42,y+7+i*14,fontSize.body));y+=height;
+   }
+   continue;
+  }
   const sections=line.section.trim()?wrap(line.section,197,fontSize.body,head):[],names=line.descriptions.flatMap(text=>wrap(text,197,fontSize.body)),rates=wrap(line.rateLabel,122,fontSize.body),quantities=wrap(line.quantityLabel,77,fontSize.body);
   const height=Math.max(36,14+(sections.length+Math.max(names.length,rates.length,quantities.length))*14);
   if(y+height>675)continuation();
@@ -42,13 +53,25 @@ export async function generateInvoicePdf(invoice:Invoice,paid=false,brandBytes?:
   rates.forEach((text,i)=>centered(text,241,130,y+8+sections.length*14+i*14,fontSize.body));quantities.forEach((text,i)=>centered(text,371,85,y+8+sections.length*14+i*14,fontSize.body));right(invoiceMoney(line.amount),570,y+8+sections.length*14,fontSize.body);
   y+=height;
  }
- const totals=invoiceTotals(invoice,paid),totalRows=totals.received?3:1,footerHeight=totalRows*20+100+(paid?20:0);
+ const footer=invoiceFooter(invoice.payee,settings),footerLines=footer.flatMap(line=>wrap(line.text,540,fontSize.body).map(text=>({text,url:line.url})));
+ const totals=invoiceTotals(invoice,paid),totalRows=totals.received?3:1,footerHeight=totalRows*20+28+(footerLines.length?24+Math.min(footerLines.length,8)*16:0)+(paid?20:0);
  if(y+footerHeight>756)continuation(false);
  y+=28;right('Total: '+invoiceMoney(totals.total),576,y,fontSize.summary,head);y+=22;
  if(totals.received){right('Payments Received: '+invoiceMoney(totals.received),576,y,fontSize.summary,head);y+=20;right('Balance Due: '+invoiceMoney(totals.balance),576,y,fontSize.summary,head);y+=22}
  if(paid){right('PAID',576,y,14,head);y+=20}
- draw('Terms and Conditions',36,y,fontSize.summary,head);y+=24;
- for(const term of invoiceTerms){draw(term,36,y,fontSize.body);y+=16}
+ if(footerLines.length){
+  const heading=()=>{draw('Terms and Conditions',36,y,fontSize.summary,head);y+=24};
+  if(y+40>756)continuation(false);heading();
+  for(const line of footerLines){
+   if(y+16>756){continuation(false);heading()}
+   draw(line.text,36,y,fontSize.body);
+   if(line.url){
+    const link=pdf.context.register(pdf.context.obj({Type:'Annot',Subtype:'Link',Rect:[36,792-y-fontSize.body-2,Math.min(576,36+width(line.text,fontSize.body,body)),792-y+2],Border:[0,0,0],A:{Type:'Action',S:'URI',URI:PDFString.of(line.url)}}));
+    const existing=page.node.Annots();if(existing)existing.push(link);else page.node.set(PDFName.of('Annots'),pdf.context.obj([link]));
+   }
+   y+=16;
+  }
+ }
  const pages=pdf.getPages();if(pages.length>1)pages.forEach((p,i)=>p.drawText(`${i+1} / ${pages.length}`,{x:550,y:20,size:9,font:body}));
  // Full OpenType/CFF fonts require FontFile3 with an OpenType subtype.
  await pdf.flush();
@@ -69,8 +92,8 @@ export async function generateInvoicePdf(invoice:Invoice,paid=false,brandBytes?:
  }
  return pdf.save();
 }
-export async function downloadInvoicePdf(invoice:Invoice,paid=false){
+export async function downloadInvoicePdf(invoice:Invoice,paid=false,settings?:InvoiceSettings){
  const assets=await Promise.all(['/invoice-fonts/arian-lt-demi.ttf','/invoice-fonts/copperplate-pdf.otf'].map(async path=>{const response=await fetch(path);if(!response.ok)throw new Error('Could not load invoice formatting. Please retry.');return new Uint8Array(await response.arrayBuffer())}));
- const bytes=await generateInvoicePdf(invoice,paid,undefined,{body:assets[0],heading:assets[1]});
+ const bytes=await generateInvoicePdf(invoice,paid,undefined,{body:assets[0],heading:assets[1]},settings);
  const url=URL.createObjectURL(new Blob([new Uint8Array(bytes)],{type:'application/pdf'})),link=document.createElement('a');link.href=url;link.download=invoiceFilename(invoice);document.body.appendChild(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),60000);
 }

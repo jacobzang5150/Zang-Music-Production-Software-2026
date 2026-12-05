@@ -31,11 +31,11 @@ export async function PUT(req:Request){
   if(!parsed.success)return Response.json({error:parsed.error.issues[0].message},{status:400});
   const current=context.invoice;
   if(parsed.data.id!==current.id||raw.revision!==current.revision)return Response.json({error:'Invoice changed in another tab. Close and reopen it before editing.'},{status:409});
-  // Only selections, recipient, received funds and notes are editable here.
+  // Only selections, recipient, received funds and note rows are editable here.
   // Amounts and project identity always come from the saved budget snapshot.
   const choices=new Map(parsed.data.lines.map(line=>[line.id,line.included]));
   const snapshot=createInvoice(context.project,context.budget,new Date(),current,context.projects);
-  const invoice={...snapshot,billTo:parsed.data.billTo,amountReceived:parsed.data.amountReceived,notes:parsed.data.notes,lines:snapshot.lines.map(line=>({...line,included:choices.get(line.id)??line.included}))};
+  const invoice={...snapshot,billTo:parsed.data.billTo,amountReceived:parsed.data.amountReceived,notes:parsed.data.notes,noteRows:parsed.data.noteRows,lines:snapshot.lines.map(line=>({...line,included:choices.get(line.id)??line.included}))};
   const saved=await callStudioDatabase({owner:user.userId,resource:'invoices',action:'save',project:invoice,revision:current.revision});
   return new Response(saved.body,{status:saved.status,headers:{...headers,'Content-Type':'application/json'}});
  }catch(e){return Response.json({error:(e as Error).message||'Could not save invoice.'},{status:503,headers})}

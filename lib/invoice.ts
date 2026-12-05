@@ -9,6 +9,7 @@ export const InvoiceSchema=z.object({
  projects:z.array(z.object({id:z.string().max(80),client:z.string().max(120),name:z.string().max(160)})).min(1).max(1000),
  issuedAt:z.string().datetime(),dueAt:z.string().datetime(),budgetRevision:z.number().int().positive(),
  amountReceived:money,notes:z.string().max(5000),
+ noteRows:z.array(z.object({id:z.string().min(1).max(100),text:z.string().max(2000)})).max(40).optional(),
  lines:z.array(z.object({id:z.string().max(300),section:z.string().max(200),name:z.string().max(200),details:z.string().max(300),rate:money,quantity:z.number().finite().min(0).max(1e6),unit:z.string().max(20),amount:money,included:z.boolean(),kind:z.enum(['fee','expense'])})).max(25000)
 }).refine(value=>JSON.stringify(value).length<=1_500_000,'Invoice is too large.');
 export type Invoice=z.infer<typeof InvoiceSchema>;
@@ -42,5 +43,5 @@ export function createInvoice(project:Project,budget:SavedBudget,now=new Date(),
  const projects=budget.linkedProjects?.length?budget.linkedProjects:[{id:project.id,client:project.client,name:project.name}];
  const lines=invoiceLines(readBudgetModel(budget)).map(line=>{const old=previous?.lines.find(item=>item.id===line.id);return old?{...line,included:old.included}:line});
  const issuedAt=previous?.issuedAt||now.toISOString();
- return InvoiceSchema.parse({id:budget.budgetKey||'project:'+project.id,number:previous?.number||'0000',payee:previous?.payee||'Studio',billTo:previous?.billTo||[...new Set(projects.map(p=>p.client))].join(' / '),projectTitle:projects.map(p=>p.name).join(', '),projects,issuedAt,dueAt:invoiceDueDate(project,projects,issuedAt,previous,allProjects),budgetRevision:budget.revision,amountReceived:previous?.amountReceived||0,notes:previous?.notes||'',lines});
+ return InvoiceSchema.parse({id:budget.budgetKey||'project:'+project.id,number:previous?.number||'0000',payee:previous?.payee||'Studio',billTo:previous?.billTo||[...new Set(projects.map(p=>p.client))].join(' / '),projectTitle:projects.map(p=>p.name).join(', '),projects,issuedAt,dueAt:invoiceDueDate(project,projects,issuedAt,previous,allProjects),budgetRevision:budget.revision,amountReceived:previous?.amountReceived||0,notes:previous?.notes||'',noteRows:previous?.noteRows,lines});
 }
