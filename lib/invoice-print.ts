@@ -5,10 +5,12 @@ export const invoiceTerms=['Payment due within 30 days of completion.'];
 const escape=(value:unknown)=>String(value??'').replace(/[&<>"']/g,char=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]!));
 export const invoiceMoney=(value:number)=>new Intl.NumberFormat('en-US',{style:'currency',currency:'USD',minimumFractionDigits:value%1===0?0:2,maximumFractionDigits:2}).format(value);
 export function invoiceDate(value:string,separator='.'){const parts=new Intl.DateTimeFormat('en-US',{timeZone:'America/Chicago',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(new Date(value));return ['month','day','year'].map(key=>parts.find(part=>part.type===key)?.value).join(separator)}
-export function invoiceFilename(invoice:Invoice){
+export function invoiceFilename(invoice:Invoice,userLastName?:string){
  const lastNames=invoice.billTo.split(/\s*\/\s*/).map(name=>name.trim().replace(/,?\s+(?:jr\.?|sr\.?|ii|iii|iv)$/i,'').split(/\s+/).at(-1)||'Client').join(' & ');
  const safe=lastNames.replace(/[<>:"/\\|?*\u0000-\u001f]/g,'').trim()||'Client';
- return `${invoice.payee.replace(/[\\/:*?"<>|]/g,"-")} ${safe} Invoice ${invoiceDate(invoice.issuedAt,'-')}.pdf`;
+ const surname=userLastName?.trim()||invoice.payee.trim().replace(/,?\s+(?:jr\.?|sr\.?|ii|iii|iv)$/i,'').split(/\s+/).at(-1)||'Studio';
+ const user=surname.replace(/[<>:"/\\|?*\u0000-\u001f]/g,'').replace(/\s+/g,' ').trim()||'Studio';
+ return `${user} ${safe} Invoice ${invoiceDate(invoice.issuedAt,'-')}.pdf`;
 }
 /** Group visually for export; preserve every selected item's rate, hours and total. */
 export function invoicePrintRows(invoice:Invoice){

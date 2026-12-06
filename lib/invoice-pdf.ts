@@ -1,11 +1,11 @@
 import fontkit from '@pdf-lib/fontkit';
 import {PDFDocument,PDFString,PDFName,PDFRawStream,PDFDict,decodePDFRawStream,StandardFonts,rgb,degrees,type PDFFont,type PDFPage} from 'pdf-lib';
-import {invoiceTotals,type Invoice} from './invoice.ts';
+import {invoiceForDownload,invoiceTotals,type Invoice} from './invoice.ts';
 import {invoiceFooter,type InvoiceSettings} from './invoice-settings.ts';
 import {invoiceDate,invoiceFilename,invoiceMoney,invoicePrintRows} from './invoice-print.ts';
 import {invoiceFontPaths,invoiceFontTheme,invoiceHeader} from './invoice-branding.ts';
-export async function generateInvoicePdf(invoice:Invoice,paid=false,brandBytes?:Uint8Array,fonts?:{body:Uint8Array;heading:Uint8Array},settings?:InvoiceSettings,accountEmail=''):Promise<Uint8Array>{
- const pdf=await PDFDocument.create();pdf.setTitle(invoiceFilename(invoice).slice(0,-4));pdf.setAuthor(invoice.payee);pdf.setSubject(invoice.projectTitle);pdf.setCreator('Record Room');
+export async function generateInvoicePdf(invoice:Invoice,paid=false,brandBytes?:Uint8Array,fonts?:{body:Uint8Array;heading:Uint8Array},settings?:InvoiceSettings,accountEmail='',userLastName?:string):Promise<Uint8Array>{
+ const pdf=await PDFDocument.create();pdf.setTitle(invoiceFilename(invoice,userLastName).slice(0,-4));pdf.setAuthor(invoice.payee);pdf.setSubject(invoice.projectTitle);pdf.setCreator('Record Room');
  pdf.registerFontkit(fontkit);
  const body=await pdf.embedFont(fonts?.body||StandardFonts.Helvetica,{subset:true}),head=await pdf.embedFont(fonts?.heading||(invoiceFontTheme(accountEmail)==='classic'?StandardFonts.TimesRomanBold:StandardFonts.HelveticaBold),{subset:false});
  const brand=brandBytes?await pdf.embedPng(brandBytes):null;
@@ -112,9 +112,10 @@ export async function generateInvoicePdf(invoice:Invoice,paid=false,brandBytes?:
  }
  return pdf.save();
 }
-export async function downloadInvoicePdf(invoice:Invoice,paid=false,settings?:InvoiceSettings,accountEmail=''){
+export async function downloadInvoicePdf(invoice:Invoice,paid=false,settings?:InvoiceSettings,accountEmail='',userLastName?:string){
  const paths=invoiceFontPaths(accountEmail);
  const assets=await Promise.all([paths.body,paths.heading].map(async path=>{const response=await fetch(path);if(!response.ok)throw new Error('Could not load invoice formatting. Please retry.');return new Uint8Array(await response.arrayBuffer())}));
- const bytes=await generateInvoicePdf(invoice,paid,undefined,{body:assets[0],heading:assets[1]},settings,accountEmail);
- const url=URL.createObjectURL(new Blob([new Uint8Array(bytes)],{type:'application/pdf'})),link=document.createElement('a');link.href=url;link.download=invoiceFilename(invoice);document.body.appendChild(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),60000);
+ const downloaded=invoiceForDownload(invoice);
+ const bytes=await generateInvoicePdf(downloaded,paid,undefined,{body:assets[0],heading:assets[1]},settings,accountEmail,userLastName);
+ const url=URL.createObjectURL(new Blob([new Uint8Array(bytes)],{type:'application/pdf'})),link=document.createElement('a');link.href=url;link.download=invoiceFilename(downloaded,userLastName);document.body.appendChild(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),60000);
 }

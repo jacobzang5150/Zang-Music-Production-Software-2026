@@ -15,6 +15,10 @@ export const InvoiceSchema=z.object({
 export type Invoice=z.infer<typeof InvoiceSchema>;
 export type SavedInvoice=Invoice&{revision:number};
 export type InvoiceResponse={invoice:SavedInvoice;paid:boolean;sourceChanged:boolean;shared:boolean};
+/** Stamp each downloaded copy with its generation date. */
+export function invoiceForDownload<T extends Invoice>(invoice:T,now=new Date()):T{
+ return {...invoice,issuedAt:now.toISOString()};
+}
 /** Outside costs override section defaults, including musician children in Overdubs. */
 export function invoiceLines(model:BudgetModel):Invoice['lines']{
  return model.sections.flatMap(section=>section.rows.map(row=>{
