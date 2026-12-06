@@ -1,10 +1,7 @@
 export const currentRelease = {
-  id: '2026-12-06-consistent-theme-colors',
-  title: 'Your theme throughout Record Room',
-  items: [
-    'Drive icons, invoice controls, budgets, calendars, and background accents now follow your selected palette.',
-    'The Record Room logo keeps its original colors.',
-  ],
+  id: '2026-12-06-restore-toolbar-sizing',
+  title: 'Toolbar button sizing restored',
+  items: ['Project and header buttons are back to their original sizes in every theme.'],
 };
 // Every published deployment gets a fresh notice, even for a small follow-up fix.
 export function releaseVersion() {
