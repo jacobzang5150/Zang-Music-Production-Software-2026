@@ -4,4 +4,4 @@
 .stage-option-list button:hover { color: var(--accent); }
 .substage-editor { display: flex; align-items: center; gap: 8px; margin: 6px 0 0 22px; }
 .substage-editor input { min-width: 0; flex: 1; }
-.sortable-stage-content .substage-row { margin: 4px 0 0 22px; }
+.sortable-stage-content .stage.substage-row { width: auto; margin: 4px 0 0 22px; }

@@ -1,7 +1,7 @@
 export const currentRelease = {
-  id: '2026-12-06-completion-substages',
-  title: 'Substages for completion stages',
-  items: ['Use the three dots beside a stage to set its deadline or add a named substage. Check the stage and its substages to earn its percentage for each song.'],
+  id: '2026-12-06-substage-alignment',
+  title: 'Aligned completion substages',
+  items: ['Indented substages now line up with their parent stage at the right edge on phones and desktops.'],
 };
 // Every published deployment gets a fresh notice, even for a small follow-up fix.
 export function releaseVersion() {
