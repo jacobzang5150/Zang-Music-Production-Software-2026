@@ -1,10 +1,9 @@
 export const currentRelease = {
-  id: '2026-12-06-invoice-alignment',
-  title: 'Invoice due dates and spacing',
+  id: '2026-12-06-consistent-theme-colors',
+  title: 'Your theme throughout Record Room',
   items: [
-    'Edit the payment due date in the invoice menu, with a preset of 30 days from today.',
-    'Line totals are centered in their invoice column.',
-    'The invoice name and subtitle sit slightly closer together.',
+    'Drive icons, invoice controls, budgets, calendars, and background accents now follow your selected palette.',
+    'The Record Room logo keeps its original colors.',
   ],
 };
 // Every published deployment gets a fresh notice, even for a small follow-up fix.

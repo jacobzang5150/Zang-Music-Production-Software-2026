@@ -15,7 +15,7 @@ export async function playPaymentBurst(checkbox:HTMLElement):Promise<boolean>{
   for(let i=0;i<count;i++){
    const dollar=document.createElement('span');
    dollar.textContent='$';dollar.className='payment-dollar';
-   dollar.style.color=['#ef4b5c','#ff97ae','#e23845','#f8d2e7'][i%4];
+   dollar.style.color=['var(--tone-ef4b5c,#ef4b5c)','var(--tone-ff97ae,#ff97ae)','var(--tone-e23845,#e23845)','var(--tone-f8d2e7,#f8d2e7)'][i%4];
    const angle=(i/count)*Math.PI*2;
    const distance=140+(i%4)*36;
    const x=Math.cos(angle)*distance,y=Math.sin(angle)*distance;
