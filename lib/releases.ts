@@ -1,9 +1,10 @@
 export const currentRelease = {
-  id: '2026-12-06-current-invoice-download-date',
-  title: 'Fresh dates on invoice downloads',
+  id: '2026-12-06-invoice-alignment',
+  title: 'Invoice due dates and spacing',
   items: [
-    'Each downloaded invoice PDF now uses the current date.',
-    'PDF filenames use your last name, the client’s last name, and the download date in month-day-year format.',
+    'Edit the payment due date in the invoice menu, with a preset of 30 days from today.',
+    'Line totals are centered in their invoice column.',
+    'The invoice name and subtitle sit slightly closer together.',
   ],
 };
 // Every published deployment gets a fresh notice, even for a small follow-up fix.

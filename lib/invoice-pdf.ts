@@ -34,7 +34,7 @@ export async function generateInvoicePdf(invoice:Invoice,paid=false,brandBytes?:
  if(brand){page.drawImage(brand,{x:36,y:792-128,width:540,height:76});headerY=138;}
  else{for(const line of wrap(header.name,540,28,head)){centered(line,36,540,headerY,28,head);headerY+=34}}
  if(header.subtitle){
-  headerY+=4;
+  headerY-=1;
   for(const line of wrap(header.subtitle,530,13)){page.drawText(line,{x:36+(540-width(line,13,body))/2,y:792-headerY-13,font:body,size:13,color:rgb(0,0,0),ySkew:degrees(10)});headerY+=17}
  }
  if(header.contacts.length){
@@ -71,7 +71,7 @@ export async function generateInvoicePdf(invoice:Invoice,paid=false,brandBytes?:
   if(y+height>675)continuation();
   if(line.shaded)page.drawRectangle({x:36,y:792-y-height,width:540,height,color:rgb(.927,.927,.927)});
   sections.forEach((text,i)=>draw(text,40,y+7+i*14,fontSize.body,head));names.forEach((text,i)=>draw(text,40,y+7+(sections.length+i)*14,fontSize.body));
-  rates.forEach((text,i)=>centered(text,241,130,y+8+sections.length*14+i*14,fontSize.body));quantities.forEach((text,i)=>centered(text,371,85,y+8+sections.length*14+i*14,fontSize.body));right(invoiceMoney(line.amount),570,y+8+sections.length*14,fontSize.body);
+  rates.forEach((text,i)=>centered(text,241,130,y+8+sections.length*14+i*14,fontSize.body));quantities.forEach((text,i)=>centered(text,371,85,y+8+sections.length*14+i*14,fontSize.body));centered(invoiceMoney(line.amount),456,120,y+8+sections.length*14,fontSize.body);
   y+=height;
  }
  const footer=invoiceFooter(invoice.payee,settings),footerLines=footer.flatMap(line=>wrap(line.text,540,fontSize.body).map(text=>({text,url:line.url})));

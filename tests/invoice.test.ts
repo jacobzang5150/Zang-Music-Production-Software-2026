@@ -16,7 +16,7 @@ test('invoices select Jacob fees and exclude third-party costs, including nested
  const {project,budget,model}=fixture(),items=invoiceLines(model);
  assert.deepEqual(items.filter(line=>line.included).map(line=>line.name),['Producer/Engineer','Electric Guitar','Mixing']);
  const invoice=createInvoice(project,budget,new Date('2026-11-07T19:00:00Z'));
- assert.equal(invoiceTotals(invoice).total,1240);assert.equal(invoice.dueAt,'2026-12-07T18:00:00.000Z');assert.equal(invoice.payee,'Studio');
+ assert.equal(invoiceTotals(invoice).total,1240);assert.equal(invoice.dueAt,'2026-12-07T12:00:00.000Z');assert.equal(invoice.payee,'Studio');
  const withCosts={...invoice,lines:invoice.lines.map(line=>['recording:gregg','recording:gear'].includes(line.id)?{...line,included:true}:line),amountReceived:200};
  assert.deepEqual(invoiceTotals(withCosts),{fees:1240,expenses:210,total:1450,received:200,balance:1250});assert.equal(invoiceTotals(withCosts,true).balance,0);
  assert.equal(invoiceTotals(invoice).expenses,0);
@@ -32,18 +32,18 @@ test('print output excludes unselected expenses and escapes client text',()=>{
  const html=invoiceHtml(invoice);assert(!html.includes('<script>'));assert(html.includes('&lt;script&gt;'));assert(!html.includes('Recording Studio Rental'));assert(html.includes('$1,240'));assert(!html.includes('Checks made payable to Jacob Zang'));
 });
 
-test('invoicing before delivery does not start the clock; delivery updates the due date',()=>{
+test('invoice preset follows today while delivery keeps its separate payment clock',()=>{
  const {project,budget}=fixture(),before={...project,deliveredAt:null,paymentReceivedAt:null};
  const invoice=createInvoice(before,budget,new Date('2026-11-01T12:00:00Z'));
  assert.equal(paymentStatus(before).state,'undelivered');assert.equal(before.deliveredAt,null);
  const delivered=applyDeliveryTransition(before,{...before,deliveredAt:'2026-11-08T12:00:00Z'},new Date('2026-11-08T12:00:00Z'));
  assert.equal(paymentStatus(delivered,new Date('2026-11-08T12:00:00Z')).daysRemaining,30);
- const updated=createInvoice(delivered,budget,new Date(),invoice);
+ const updated=createInvoice(delivered,budget,new Date('2026-11-08T12:00:00Z'),invoice);
  assert.equal(updated.dueAt,'2026-12-08T12:00:00.000Z');assert.equal(updated.issuedAt,invoice.issuedAt);assert.equal(updated.number,invoice.number);
 });
 test('linked invoice due dates are consistent whichever member is opened',()=>{
  const {project,budget}=fixture(),other={...project,id:'second',deliveredAt:'2026-11-10T12:00:00.000Z'};
  const shared={...budget,linkedProjects:[project,other].map(p=>({id:p.id,client:p.client,name:p.name}))};
- assert.equal(createInvoice(project,shared,new Date(),undefined,[project,other]).dueAt,'2026-12-10T12:00:00.000Z');
- assert.equal(createInvoice(other,shared,new Date(),undefined,[project,other]).dueAt,'2026-12-10T12:00:00.000Z');
+ assert.equal(createInvoice(project,shared,new Date('2026-11-10T12:00:00Z'),undefined,[project,other]).dueAt,'2026-12-10T12:00:00.000Z');
+ assert.equal(createInvoice(other,shared,new Date('2026-11-10T12:00:00Z'),undefined,[project,other]).dueAt,'2026-12-10T12:00:00.000Z');
 });

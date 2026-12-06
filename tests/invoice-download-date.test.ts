@@ -17,7 +17,7 @@ test('successive downloads receive fresh dates and matching filenames',()=>{
  assert(invoiceFilename(first).endsWith('12-06-2026.pdf'));
  assert(invoiceFilename(second).endsWith('12-07-2026.pdf'));
  assert.equal(saved.issuedAt,'2026-11-01T15:00:00.000Z');
- assert.equal(second.number,saved.number);assert.equal(second.dueAt,saved.dueAt);
+ assert.equal(second.number,saved.number);assert.equal(invoiceDate(second.dueAt),'01.06.2027');
  assert.deepEqual(second.lines,saved.lines);assert.deepEqual(second.noteRows,saved.noteRows);
 });
 test('download dates follow the invoice timezone around midnight',()=>{
