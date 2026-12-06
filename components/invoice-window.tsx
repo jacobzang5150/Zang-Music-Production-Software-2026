@@ -8,7 +8,7 @@ import type {Project} from '@/lib/projects';
 import './invoice.css';
 const money=(value:number)=>new Intl.NumberFormat('en-US',{style:'currency',currency:'USD'}).format(value);
 export default function InvoiceWindow({project,onClose}:{project:Project;onClose:()=>void}){
- const {settings}=useStudio();
+ const {settings,accountEmail}=useStudio();
  const dialog=useRef<HTMLDialogElement>(null),alive=useRef(true),baseline=useRef(''),current=useRef<InvoiceResponse|null>(null),editVersion=useRef(0),savePromise=useRef<Promise<SavedInvoice|null>|null>(null),saveTimer=useRef<ReturnType<typeof setTimeout>|null>(null),loading=useRef(false),loadPromise=useRef<Promise<boolean>|null>(null),exportingRef=useRef(false),conflict=useRef(false);
  const [data,setData]=useState<InvoiceResponse|null>(null),[error,setError]=useState(''),[working,setWorking]=useState(false),[exporting,setExporting]=useState(false),[status,setStatus]=useState('Generating invoice…');
  const invoice=data?.invoice;
@@ -60,7 +60,7 @@ export default function InvoiceWindow({project,onClose}:{project:Project;onClose
   let saved=await flush();if(!saved)return;
   // Sync the latest budget before exporting, preserving all saved selections.
   if(!await load(true))return;if(dirty())saved=await flush();else saved=current.current?.invoice||null;
-  if(!saved)return;const {downloadInvoicePdf}=await import('@/lib/invoice-pdf');await downloadInvoicePdf(saved,current.current?.paid,settings.invoiceSettings);
+  if(!saved)return;const {downloadInvoicePdf}=await import('@/lib/invoice-pdf');await downloadInvoicePdf(saved,current.current?.paid,settings.invoiceSettings,accountEmail);
  }catch(e){setError((e as Error).message||'Could not download invoice.')}finally{exportingRef.current=false;if(alive.current)setExporting(false)}}
  const totals=invoice?invoiceTotals(invoice,data?.paid):null;
  return <dialog ref={dialog} className="invoice-dialog" aria-labelledby="invoice-title" onCancel={e=>{e.preventDefault();close()}}><header className="invoice-head"><div><h2 id="invoice-title"><ReceiptText size={22}/><span>Invoice{invoice?` ${invoice.number}`:''}</span></h2></div><button type="button" className="invoice-close" disabled={exporting} aria-label="Close invoice" onClick={()=>void close()}><X size={22}/></button></header><div className="invoice-body">

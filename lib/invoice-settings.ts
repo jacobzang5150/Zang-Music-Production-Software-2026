@@ -19,7 +19,13 @@ export function paymentHandle(service: PaymentService, value: string) {
   return handle ? (service === 'cashapp' ? '$' : '@') + handle : '';
 }
 const paymentSchema = z.object({url: z.string().trim().max(500), handle: z.string().trim().max(100), show: z.boolean()});
+const headerField = (max: number) => z.object({value: z.string().trim().max(max), show: z.boolean()});
+export const defaultInvoiceHeader = {
+  subtitle: {value: '', show: false}, address: {value: '', show: false},
+  phone: {value: '', show: false}, website: {value: '', show: false}, email: {value: '', show: false},
+};
 export const invoiceSettingsSchema = z.object({
+  header: z.object({subtitle: headerField(160), address: headerField(400), phone: headerField(60), website: headerField(200), email: headerField(254)}).default(defaultInvoiceHeader),
   terms: z.array(z.object({id: z.string().min(1).max(100), text: z.string().max(1000), enabled: z.boolean()})).max(30),
   payments: z.object({venmo: paymentSchema, paypal: paymentSchema, cashapp: paymentSchema}),
 }).superRefine((value, ctx) => {
@@ -31,6 +37,7 @@ export const invoiceSettingsSchema = z.object({
 });
 export type InvoiceSettings = z.infer<typeof invoiceSettingsSchema>;
 export const defaultInvoiceSettings: InvoiceSettings = {
+  header: structuredClone(defaultInvoiceHeader),
   terms: [
     {id: 'payment-due', text: 'Payment due within 30 days of completion.', enabled: true},
     {id: 'checks', text: 'Checks made payable to {payee}', enabled: false},

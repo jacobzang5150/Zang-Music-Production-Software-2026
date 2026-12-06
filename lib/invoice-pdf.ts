@@ -1,12 +1,13 @@
 import fontkit from '@pdf-lib/fontkit';
-import {PDFDocument,PDFString,PDFName,PDFRawStream,PDFDict,decodePDFRawStream,StandardFonts,rgb,type PDFFont,type PDFPage} from 'pdf-lib';
+import {PDFDocument,PDFString,PDFName,PDFRawStream,PDFDict,decodePDFRawStream,StandardFonts,rgb,degrees,type PDFFont,type PDFPage} from 'pdf-lib';
 import {invoiceTotals,type Invoice} from './invoice.ts';
 import {invoiceFooter,type InvoiceSettings} from './invoice-settings.ts';
 import {invoiceDate,invoiceFilename,invoiceMoney,invoicePrintRows} from './invoice-print.ts';
-export async function generateInvoicePdf(invoice:Invoice,paid=false,brandBytes?:Uint8Array,fonts?:{body:Uint8Array;heading:Uint8Array},settings?:InvoiceSettings):Promise<Uint8Array>{
+import {invoiceFontPaths,invoiceFontTheme,invoiceHeader} from './invoice-branding.ts';
+export async function generateInvoicePdf(invoice:Invoice,paid=false,brandBytes?:Uint8Array,fonts?:{body:Uint8Array;heading:Uint8Array},settings?:InvoiceSettings,accountEmail=''):Promise<Uint8Array>{
  const pdf=await PDFDocument.create();pdf.setTitle(invoiceFilename(invoice).slice(0,-4));pdf.setAuthor(invoice.payee);pdf.setSubject(invoice.projectTitle);pdf.setCreator('Record Room');
  pdf.registerFontkit(fontkit);
- const body=await pdf.embedFont(fonts?.body||StandardFonts.Helvetica,{subset:true}),head=await pdf.embedFont(fonts?.heading||StandardFonts.TimesRomanBold,{subset:false});
+ const body=await pdf.embedFont(fonts?.body||StandardFonts.Helvetica,{subset:true}),head=await pdf.embedFont(fonts?.heading||(invoiceFontTheme(accountEmail)==='classic'?StandardFonts.TimesRomanBold:StandardFonts.HelveticaBold),{subset:false});
  const brand=brandBytes?await pdf.embedPng(brandBytes):null;
  let page:PDFPage=pdf.addPage([612,792]),y=334;
  const fontSize={metadata:12,column:12,body:11,title:28,summary:14};
@@ -23,16 +24,36 @@ export async function generateInvoicePdf(invoice:Invoice,paid=false,brandBytes?:
   if(current.trim())lines.push(current.trim());return lines.length?lines:[''];
  }
  const centered=(value:string,x:number,maxWidth:number,top:number,size=12,font=body)=>draw(value,x+(maxWidth-width(value,size,font))/2,top,size,font);
+ function addLink(text:string,x:number,top:number,size:number,url:string){
+  const link=pdf.context.register(pdf.context.obj({Type:'Annot',Subtype:'Link',Rect:[x,792-top-size-2,Math.min(576,x+width(text,size,body)),792-top+2],Border:[0,0,0],A:{Type:'Action',S:'URI',URI:PDFString.of(url)}}));
+  const existing=page.node.Annots();if(existing)existing.push(link);else page.node.set(PDFName.of('Annots'),pdf.context.obj([link]));
+ }
  function tableHeader(top:number){centered('Description',36,205,top,fontSize.column,head);centered('Unit Price',241,130,top,fontSize.column,head);centered('Quantity',371,85,top,fontSize.column,head);centered('Total',456,120,top,fontSize.column,head);return top+28}
  function continuation(table=true){page=pdf.addPage([612,792]);draw(invoice.payee,36,32,17,head);right(invoice.number,576,35,11);y=table?tableHeader(67):67}
- if(brand)page.drawImage(brand,{x:36,y:792-128,width:540,height:76});
- else{centered(invoice.payee,36,540,62,28,head);centered('Production studio',36,540,97,13)}
- const recipient=wrap('Bill To: '+invoice.billTo,290,fontSize.metadata,head);recipient.forEach((line,index)=>draw(line,36,178+index*18,fontSize.metadata,head));
- let metadataY=178;
+ const header=invoiceHeader(invoice.payee,settings);let headerY=62;
+ if(brand){page.drawImage(brand,{x:36,y:792-128,width:540,height:76});headerY=138;}
+ else{for(const line of wrap(header.name,540,28,head)){centered(line,36,540,headerY,28,head);headerY+=34}}
+ if(header.subtitle){
+  headerY+=4;
+  for(const line of wrap(header.subtitle,530,13)){page.drawText(line,{x:36+(540-width(line,13,body))/2,y:792-headerY-13,font:body,size:13,color:rgb(0,0,0),ySkew:degrees(10)});headerY+=17}
+ }
+ if(header.contacts.length){
+  headerY+=6;
+  let row:{text:string;url?:string}[]=[],rowWidth=0;
+  const drawRow=()=>{let x=36+(540-rowWidth)/2;for(const item of row){draw(item.text,x,headerY,8);if(item.url)addLink(item.text,x,headerY,8,item.url);x+=width(item.text,8,body)+14}headerY+=13;row=[];rowWidth=0};
+  for(const item of header.contacts)for(const text of wrap(item.text,540,8)){
+   const itemWidth=width(text,8,body);if(row.length&&rowWidth+14+itemWidth>540)drawRow();
+   rowWidth+=(row.length?14:0)+itemWidth;row.push({text,url:item.url});
+  }
+  if(row.length)drawRow();
+ }
+ const recipientY=Math.max(178,headerY+28);
+ const recipient=wrap('Bill To: '+invoice.billTo,290,fontSize.metadata,head);recipient.forEach((line,index)=>draw(line,36,recipientY+index*18,fontSize.metadata,head));
+ let metadataY=recipientY;
  for(const value of ['Project: '+invoice.projectTitle,'Invoice No: '+invoice.number,'Invoice Date: '+invoiceDate(invoice.issuedAt),'Due Date: '+invoiceDate(invoice.dueAt)]){
   for(const line of wrap(value,216,fontSize.metadata,head)){draw(line,360,metadataY,fontSize.metadata,head);metadataY+=18}
  }
- const metaEnd=Math.max(178+recipient.length*18,metadataY);
+ const metaEnd=Math.max(recipientY+recipient.length*18,metadataY);
  const titleTop=Math.max(250,metaEnd+16);draw('Invoice',36,titleTop,fontSize.title,head);y=tableHeader(Math.max(334,titleTop+76));
  for(const line of invoicePrintRows(invoice)){
   if(line.note){
@@ -66,8 +87,7 @@ export async function generateInvoicePdf(invoice:Invoice,paid=false,brandBytes?:
    if(y+16>756){continuation(false);heading()}
    draw(line.text,36,y,fontSize.body);
    if(line.url){
-    const link=pdf.context.register(pdf.context.obj({Type:'Annot',Subtype:'Link',Rect:[36,792-y-fontSize.body-2,Math.min(576,36+width(line.text,fontSize.body,body)),792-y+2],Border:[0,0,0],A:{Type:'Action',S:'URI',URI:PDFString.of(line.url)}}));
-    const existing=page.node.Annots();if(existing)existing.push(link);else page.node.set(PDFName.of('Annots'),pdf.context.obj([link]));
+    addLink(line.text,36,y,fontSize.body,line.url);
    }
    y+=16;
   }
@@ -92,8 +112,9 @@ export async function generateInvoicePdf(invoice:Invoice,paid=false,brandBytes?:
  }
  return pdf.save();
 }
-export async function downloadInvoicePdf(invoice:Invoice,paid=false,settings?:InvoiceSettings){
- const assets=await Promise.all(['/invoice-fonts/arian-lt-demi.ttf','/invoice-fonts/copperplate-pdf.otf'].map(async path=>{const response=await fetch(path);if(!response.ok)throw new Error('Could not load invoice formatting. Please retry.');return new Uint8Array(await response.arrayBuffer())}));
- const bytes=await generateInvoicePdf(invoice,paid,undefined,{body:assets[0],heading:assets[1]},settings);
+export async function downloadInvoicePdf(invoice:Invoice,paid=false,settings?:InvoiceSettings,accountEmail=''){
+ const paths=invoiceFontPaths(accountEmail);
+ const assets=await Promise.all([paths.body,paths.heading].map(async path=>{const response=await fetch(path);if(!response.ok)throw new Error('Could not load invoice formatting. Please retry.');return new Uint8Array(await response.arrayBuffer())}));
+ const bytes=await generateInvoicePdf(invoice,paid,undefined,{body:assets[0],heading:assets[1]},settings,accountEmail);
  const url=URL.createObjectURL(new Blob([new Uint8Array(bytes)],{type:'application/pdf'})),link=document.createElement('a');link.href=url;link.download=invoiceFilename(invoice);document.body.appendChild(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),60000);
 }

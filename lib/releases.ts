@@ -1,10 +1,10 @@
 export const currentRelease = {
-  id: '2026-12-05-live-invoice-preview',
-  title: 'Invoice previews update as you edit',
+  id: '2026-12-06-personal-invoice-headers',
+  title: 'Your invoice, from the top',
   items: [
-    'Selected payment accounts appear immediately in the footer preview.',
-    'Incomplete account details are shown as placeholders, with a clear prompt to finish them.',
-    'Account links pasted without https:// are completed automatically.',
+    'Invoice settings stay open when you switch tabs and return.',
+    'Choose an optional subtitle, address, phone number, website, and email for your invoice header.',
+    'Invoice previews and PDFs now use consistent fonts.',
   ],
 };
 // Every published deployment gets a fresh notice, even for a small follow-up fix.
