@@ -5,3 +5,32 @@
 .substage-editor { display: flex; align-items: center; gap: 8px; margin: 6px 0 0 22px; }
 .substage-editor input { min-width: 0; flex: 1; }
 .sortable-stage-content .stage.substage-row { width: auto; margin: 4px 0 0 22px; }
+
+/* Draw the branch inside the indent, outside the checkbox hit area. */
+.substage-row, .substage-editor {
+  position: relative;
+  --branch-top: -5px;
+}
+.substage-editor { --branch-top: -6px; }
+.substage-row::before, .substage-editor::before {
+  content: "";
+  position: absolute;
+  left: -13px;
+  width: 12px;
+  top: var(--branch-top);
+  bottom: 50%;
+  border-left: 1px solid var(--muted);
+  border-bottom: 1px solid var(--muted);
+  border-bottom-left-radius: 2px;
+  pointer-events: none;
+}
+.substage-row:has(+ .substage-row)::after,
+.substage-editor:has(+ .substage-editor)::after {
+  content: "";
+  position: absolute;
+  left: -13px;
+  top: 50%;
+  bottom: -1px;
+  border-left: 1px solid var(--muted);
+  pointer-events: none;
+}
