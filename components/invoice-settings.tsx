@@ -8,17 +8,17 @@ export default function InvoiceSettingsEditor({value, onChange, payee, accountEm
   const preview = invoiceFooter(payee || 'Your name', value, true);
   const header = invoiceHeader(payee || 'Your name', value);
   return <div className="invoice-settings-editor" data-invoice-font={invoiceFontTheme(accountEmail)}>
-    <fieldset><legend>Invoice header</legend>
-      <p className="invoice-settings-hint">Choose which details appear beneath your name.</p>
-      {headerFields.map(field => <div className="invoice-header-field" key={field}>
-        <label>{headerLabels[field]}{field === 'address' ? <textarea aria-label="Invoice header address" maxLength={400} rows={2} value={value.header.address.value} onChange={e => onChange({...value, header: {...value.header, address: {...value.header.address, value: e.target.value}}})}/> : <input aria-label={'Invoice header ' + headerLabels[field].toLowerCase()} type={field === 'email' ? 'email' : field === 'phone' ? 'tel' : 'text'} inputMode={field === 'website' ? 'url' : undefined} maxLength={field === 'subtitle' ? 160 : field === 'phone' ? 60 : field === 'website' ? 200 : 254} value={value.header[field].value} onChange={e => onChange({...value, header: {...value.header, [field]: {...value.header[field], value: e.target.value}}})}/>}</label>
-        <label className="rr-check"><input type="checkbox" checked={value.header[field].show} onChange={e => onChange({...value, header: {...value.header, [field]: {...value.header[field], show: e.target.checked}}})}/>Show {headerLabels[field].toLowerCase()} on invoices</label>
-      </div>)}
-    </fieldset>
     <section className="invoice-header-preview" aria-label="Invoice header preview" aria-live="polite">
       <h2>{header.name}</h2>{header.subtitle && <p className="invoice-subtitle">{header.subtitle}</p>}
       {!!header.contacts.length && <div className="invoice-header-contacts">{header.contacts.map(line => <span key={line.field}>{line.url ? <a href={line.url}>{line.text}</a> : line.text}</span>)}</div>}
     </section>
+    <fieldset><legend>Invoice header</legend>
+      <p className="invoice-settings-hint">Choose which details appear beneath your name.</p>
+      {headerFields.map(field => <div className="invoice-header-field" key={field}>
+        <label>{headerLabels[field]}<input aria-label={'Invoice header ' + headerLabels[field].toLowerCase()} type={field === 'email' ? 'email' : field === 'phone' ? 'tel' : 'text'} inputMode={field === 'website' ? 'url' : undefined} maxLength={field === 'address' ? 400 : field === 'subtitle' ? 160 : field === 'phone' ? 60 : field === 'website' ? 200 : 254} value={field === 'address' ? value.header[field].value.replace(/[\r\n]+/g, ' ') : value.header[field].value} onChange={e => onChange({...value, header: {...value.header, [field]: {...value.header[field], value: e.target.value}}})}/></label>
+        <label className="rr-check"><input type="checkbox" checked={value.header[field].show} onChange={e => onChange({...value, header: {...value.header, [field]: {...value.header[field], show: e.target.checked}}})}/>Show {headerLabels[field].toLowerCase()} on invoices</label>
+      </div>)}
+    </fieldset>
     <fieldset><legend>Terms and Conditions</legend>
       <p className="invoice-settings-hint">Checked terms appear on your invoices. Use {'{payee}'} for your name.</p>
       {value.terms.map((term, index) => <div className="invoice-term-edit" key={term.id}>

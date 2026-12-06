@@ -1,10 +1,10 @@
 export const currentRelease = {
-  id: '2026-12-06-personal-invoice-headers',
-  title: 'Your invoice, from the top',
+  id: '2026-12-06-roomier-invoice-settings',
+  title: 'A clearer invoice preview',
   items: [
-    'Invoice settings stay open when you switch tabs and return.',
-    'Choose an optional subtitle, address, phone number, website, and email for your invoice header.',
-    'Invoice previews and PDFs now use consistent fonts.',
+    'Invoice settings now opens in a wider panel.',
+    'The header preview sits directly below Back to settings, above the editing controls.',
+    'Subtitle previews stay on one line, and the address is a single-line field without resize handles.',
   ],
 };
 // Every published deployment gets a fresh notice, even for a small follow-up fix.
