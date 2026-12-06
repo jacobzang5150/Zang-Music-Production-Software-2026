@@ -1,8 +1,8 @@
-import type {Project} from './projects.ts';
+import {stageComplete,type Project} from './projects.ts';
 export function nextStageDeadline(projects:Project[]){
  return projects.filter(p=>!p.deliveredAt&&!p.onHold).flatMap(project=>project.stages.flatMap(stage=>{
   const dueAt=Date.parse(stage.deadline||'');
-  const remaining=project.songs.filter(song=>!song.completed.includes(stage.id)).length;
+  const remaining=project.songs.filter(song=>!stageComplete(stage,song)).length;
   return Number.isFinite(dueAt)&&remaining?[{project,stage,dueAt,remaining}]:[];
  })).sort((a,b)=>a.dueAt-b.dueAt||a.project.client.localeCompare(b.project.client)||a.project.name.localeCompare(b.project.name)||a.project.stages.indexOf(a.stage)-b.project.stages.indexOf(b.stage))[0]||null;
 }
