@@ -20,9 +20,31 @@
 }
 .project-timer-dialog header { justify-content: space-between; }
 .project-timer-dialog footer { justify-content: center; }
+.project-timer-face {
+  position: relative;
+  width: min(100%, 248px);
+  margin: 16px auto 20px;
+  padding: 10px;
+  border: 1px solid var(--line);
+  border-radius: 24%;
+  background: var(--bg);
+}
+.project-timer-face svg { display: block; width: 100%; height: auto; }
+.timer-track, .timer-sweep { fill: none; stroke-width: 18; }
+.timer-track { stroke: var(--line); }
+.timer-sweep { stroke: var(--accent); }
+.timer-graduation { stroke: var(--bg); stroke-width: 1.5; }
+.timer-hand { fill: var(--ink); }
+.timer-hub { fill: var(--accent); stroke: var(--bg); stroke-width: 1.5; }
 .project-timer-readout {
-  padding: 20px 0;
-  font-size: 36px;
-  text-align: center;
+  position: absolute;
+  left: 50%;
+  top: 62%;
+  transform: translateX(-50%);
+  padding: 2px 7px;
+  background: var(--bg);
+  color: var(--ink);
+  border-radius: 4px;
+  font: 600 clamp(16px, 5vw, 22px) / 1.2 ui-monospace, monospace;
   font-variant-numeric: tabular-nums;
 }

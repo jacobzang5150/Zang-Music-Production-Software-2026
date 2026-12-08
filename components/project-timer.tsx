@@ -51,6 +51,9 @@ export default function ProjectTimer({name, timer = initial, disabled, onSave}: 
     }
   }
 
+  const elapsed = elapsedTime(timer, now);
+  const minuteFraction = (elapsed % 60_000) / 60_000;
+
   return <>
     <button type="button" className="project-edit-icon project-timer-trigger" title="Project timer" aria-label="Open project timer" onClick={() => {
       setNow(Date.now());
@@ -66,7 +69,21 @@ export default function ProjectTimer({name, timer = initial, disabled, onSave}: 
       }}>
       <header><h2 id="project-timer-title">Project timer</h2><button type="button" className="secondary" aria-label="Close timer" onClick={() => dialog.current?.close()}><X size={18}/></button></header>
       <p>{name}</p>
-      <div className="project-timer-readout" role="timer" aria-label="Elapsed time">{formatElapsed(elapsedTime(timer, now))}</div>
+      <div className="project-timer-face">
+        <svg viewBox="0 0 200 200" aria-hidden="true" focusable="false">
+          <circle className="timer-track" cx="100" cy="100" r="86"/>
+          <circle className="timer-sweep" cx="100" cy="100" r="86" pathLength="1"
+            strokeDasharray={`${minuteFraction} ${1 - minuteFraction}`} transform="rotate(-90 100 100)"/>
+          {Array.from({length: 60}, (_, index) =>
+            <line key={index} className="timer-graduation" x1="100" x2="100" y1="5"
+              y2={index % 5 === 0 ? 20 : 13} transform={`rotate(${index * 6} 100 100)`}/>
+          )}
+          <path className="timer-hand" d="M98 107 L99 23 Q100 18 101 23 L102 107 Z"
+            transform={`rotate(${minuteFraction * 360} 100 100)`}/>
+          <circle className="timer-hub" cx="100" cy="100" r="5"/>
+        </svg>
+        <div className="project-timer-readout" role="timer" aria-label="Elapsed time">{formatElapsed(elapsed)}</div>
+      </div>
       <footer>
         <button type="button" className="primary" disabled={disabled || saving} onClick={() => void change()}>{running ? 'Pause' : timer.elapsedMs ? 'Resume' : 'Start'}</button>
         <button type="button" className="secondary" disabled={disabled || saving || (!running && !timer.elapsedMs)} onClick={() => void change(true)}>Reset</button>
