@@ -79,7 +79,7 @@ export async function operate(claims:StudioRequest,secret:string,url:string,seed
     }
     if(claims.action==='list'){
       const records=[];
-      for(let offset=0;;offset+=500){const q=base();q.set('order','id.asc');q.set('limit','500');q.set('offset',String(offset));const rows=await getRows(table,q);records.push(...rows.map(r=>({...r.data,revision:r.revision,...(resource==='projects'?{createdAt:r.created_at??null}:{})})));if(rows.length<500)break;}
+      for(let offset=0;;offset+=500){const q=base();q.set('order','id.asc');q.set('limit','500');q.set('offset',String(offset));const rows=await getRows(table,q);records.push(...rows.map(r=>({...r.data,revision:r.revision,...(resource==='projects'?{createdAt:r.created_at??null,...(r.timer_state?{timer:r.timer_state,timerVersion:r.timer_version}:{})}:{})})));if(rows.length<500)break;}
       return reply(records);
     }
     if(resource==='driveAuth'){

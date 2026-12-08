@@ -7,22 +7,18 @@ import './project-timer.css';
 
 const initial: TimerState = {elapsedMs: 0, startedAt: null};
 
-export default function ProjectTimer({name, timer = initial, disabled, requested, onOpened, onSave}: {
+export default function ProjectTimer({name, timer = initial, requested, onOpened, onSave}: {
   name: string;
   timer?: TimerState;
-  disabled: boolean;
   requested: boolean;
   onOpened: () => void;
-  onSave: (timer: TimerState) => Promise<boolean>;
+  onSave: (timer: TimerState) => void;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const hand = useRef<SVGPathElement>(null);
   const sweep = useRef<SVGCircleElement>(null);
-  const pending = useRef(false);
   const [open, setOpen] = useState(false);
   const [now, setNow] = useState(Date.now);
-  const [saving, setSaving] = useState(false);
-  const [error, setError] = useState(false);
   const running = timer.startedAt !== null;
 
   useEffect(() => {
@@ -54,22 +50,13 @@ export default function ProjectTimer({name, timer = initial, disabled, requested
     return () => cancelAnimationFrame(frame);
   }, [open, running, timer.elapsedMs, timer.startedAt]);
 
-  async function change(reset = false) {
-    if (pending.current || disabled) return;
+  function change(reset = false) {
     const time = Date.now();
     const next = reset ? initial : running
       ? {elapsedMs: elapsedTime(timer, time), startedAt: null}
       : {...timer, startedAt: time};
-    pending.current = true;
-    setSaving(true);
-    setError(false);
-    try {
-      setError(!await onSave(next));
-    } finally {
-      setNow(Date.now());
-      setSaving(false);
-      pending.current = false;
-    }
+    setNow(time);
+    onSave(next);
   }
 
   const elapsed = elapsedTime(timer, now);
@@ -106,11 +93,9 @@ export default function ProjectTimer({name, timer = initial, disabled, requested
         <div className="project-timer-readout" role="timer" aria-label="Elapsed time">{formatElapsed(elapsed)}</div>
       </div>
       <footer>
-        <button type="button" className="primary" disabled={disabled || saving} onClick={() => void change()}>{running ? 'Pause' : timer.elapsedMs ? 'Resume' : 'Start'}</button>
-        <button type="button" className="secondary" disabled={disabled || saving || (!running && !timer.elapsedMs)} onClick={() => void change(true)}>Reset</button>
+        <button type="button" className="primary" onClick={() => void change()}>{running ? 'Pause' : timer.elapsedMs ? 'Resume' : 'Start'}</button>
+        <button type="button" className="secondary" disabled={!running && !timer.elapsedMs} onClick={() => void change(true)}>Reset</button>
       </footer>
-      {saving && <p role="status">Saving…</p>}
-      {error && <p role="alert">Couldn’t save the timer. Please try again.</p>}
     </dialog>
   </>;
 }
