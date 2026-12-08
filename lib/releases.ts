@@ -65,6 +65,9 @@ const history: Release[] = [
   {id: '2026-12-08-personal-release-recap', notes: [
     ['What’s new', 'recap', 'When you return, one recap brings together the updates you missed.'],
   ]},
+  {id: '2026-12-08-delivered-project-order', notes: [
+    ['Home', 'ongoing-order', 'Delivered projects stay in the ongoing list below active work and above on-hold projects.'],
+  ]},
 ];
 
 export const currentReleaseId = history[history.length - 1].id;
