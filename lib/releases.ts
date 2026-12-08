@@ -1,7 +1,7 @@
 export const currentRelease = {
-  id: '2026-12-06-substage-connectors',
-  title: 'Connected completion stages',
-  items: ['Small L-shaped lines connect each substage to its parent.'],
+  id: '2026-12-07-project-timers',
+  title: 'Project timers',
+  items: ['Open the timer beneath Budget to track hours, minutes, and seconds. Running and paused timers are saved with each project.'],
 };
 // Every published deployment gets a fresh notice, even for a small follow-up fix.
 export function releaseVersion() {

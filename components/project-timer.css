@@ -1,0 +1,28 @@
+.project-icon-actions:has(> .project-timer-trigger) {
+  display: grid;
+  grid-template-columns: repeat(3, 44px);
+}
+.project-icon-actions > .project-timer-trigger { grid-column: 2; grid-row: 2; }
+.project-timer-dialog {
+  width: min(340px, calc(100vw - 32px));
+  margin: auto;
+  padding: 20px;
+  background: var(--mint);
+  color: var(--ink);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+}
+.project-timer-dialog::backdrop { background: #0008; }
+.project-timer-dialog header, .project-timer-dialog footer {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.project-timer-dialog header { justify-content: space-between; }
+.project-timer-dialog footer { justify-content: center; }
+.project-timer-readout {
+  padding: 20px 0;
+  font-size: 36px;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}

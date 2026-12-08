@@ -1,0 +1,78 @@
+'use client';
+
+import {useEffect, useRef, useState} from 'react';
+import {Timer, X} from 'lucide-react';
+import {elapsedTime, formatElapsed, type TimerState} from '@/lib/project-timer';
+import './project-timer.css';
+
+const initial: TimerState = {elapsedMs: 0, startedAt: null};
+
+export default function ProjectTimer({name, timer = initial, disabled, onSave}: {
+  name: string;
+  timer?: TimerState;
+  disabled: boolean;
+  onSave: (timer: TimerState) => Promise<boolean>;
+}) {
+  const dialog = useRef<HTMLDialogElement>(null);
+  const pending = useRef(false);
+  const [open, setOpen] = useState(false);
+  const [now, setNow] = useState(Date.now);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState(false);
+  const running = timer.startedAt !== null;
+
+  useEffect(() => {
+    if (!open || !running) return;
+    const tick = () => setNow(Date.now());
+    tick();
+    const interval = window.setInterval(tick, 250);
+    document.addEventListener('visibilitychange', tick);
+    return () => {
+      clearInterval(interval);
+      document.removeEventListener('visibilitychange', tick);
+    };
+  }, [open, running]);
+
+  async function change(reset = false) {
+    if (pending.current || disabled) return;
+    const time = Date.now();
+    const next = reset ? initial : running
+      ? {elapsedMs: elapsedTime(timer, time), startedAt: null}
+      : {...timer, startedAt: time};
+    pending.current = true;
+    setSaving(true);
+    setError(false);
+    try {
+      setError(!await onSave(next));
+    } finally {
+      setNow(Date.now());
+      setSaving(false);
+      pending.current = false;
+    }
+  }
+
+  return <>
+    <button type="button" className="project-edit-icon project-timer-trigger" title="Project timer" aria-label="Open project timer" onClick={() => {
+      setNow(Date.now());
+      setOpen(true);
+      dialog.current?.showModal();
+    }}><Timer size={21}/></button>
+    <dialog ref={dialog} className="project-timer-dialog" aria-labelledby="project-timer-title"
+      onClose={() => setOpen(false)} onClick={event => {
+        if (event.target === dialog.current) {
+          const rect = dialog.current.getBoundingClientRect();
+          if (event.clientX < rect.left || event.clientX > rect.right || event.clientY < rect.top || event.clientY > rect.bottom) dialog.current.close();
+        }
+      }}>
+      <header><h2 id="project-timer-title">Project timer</h2><button type="button" className="secondary" aria-label="Close timer" onClick={() => dialog.current?.close()}><X size={18}/></button></header>
+      <p>{name}</p>
+      <div className="project-timer-readout" role="timer" aria-label="Elapsed time">{formatElapsed(elapsedTime(timer, now))}</div>
+      <footer>
+        <button type="button" className="primary" disabled={disabled || saving} onClick={() => void change()}>{running ? 'Pause' : timer.elapsedMs ? 'Resume' : 'Start'}</button>
+        <button type="button" className="secondary" disabled={disabled || saving || (!running && !timer.elapsedMs)} onClick={() => void change(true)}>Reset</button>
+      </footer>
+      {saving && <p role="status">Saving…</p>}
+      {error && <p role="alert">Couldn’t save the timer. Please try again.</p>}
+    </dialog>
+  </>;
+}
