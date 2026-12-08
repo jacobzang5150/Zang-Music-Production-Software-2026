@@ -1,7 +1,7 @@
 export const currentRelease = {
-  id: '2026-12-07-project-timer-dial',
-  title: 'A clock face for project timers',
-  items: ['A clock hand and segmented ring trace each minute while the digital display shows your full elapsed time.'],
+  id: '2026-12-07-active-timer-list',
+  title: 'Active project timers',
+  items: ['Running project timers appear above your sidebar profile. Select a timer to reopen its clock.'],
 };
 // Every published deployment gets a fresh notice, even for a small follow-up fix.
 export function releaseVersion() {

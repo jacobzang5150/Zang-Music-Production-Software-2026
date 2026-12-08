@@ -7,10 +7,12 @@ import './project-timer.css';
 
 const initial: TimerState = {elapsedMs: 0, startedAt: null};
 
-export default function ProjectTimer({name, timer = initial, disabled, onSave}: {
+export default function ProjectTimer({name, timer = initial, disabled, requested, onOpened, onSave}: {
   name: string;
   timer?: TimerState;
   disabled: boolean;
+  requested: boolean;
+  onOpened: () => void;
   onSave: (timer: TimerState) => Promise<boolean>;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
@@ -20,6 +22,14 @@ export default function ProjectTimer({name, timer = initial, disabled, onSave}: 
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState(false);
   const running = timer.startedAt !== null;
+
+  useEffect(() => {
+    if (!requested) return;
+    setNow(Date.now());
+    setOpen(true);
+    if (!dialog.current?.open) dialog.current?.showModal();
+    onOpened();
+  }, [requested, onOpened]);
 
   useEffect(() => {
     if (!open || !running) return;
