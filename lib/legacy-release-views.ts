@@ -1,0 +1,21 @@
+// The original popup stored the Vercel deployment ID or hostname as its receipt.
+export const legacyReleaseViews: [string, string][] = [
+  ['dpl_GMzU8YZ8mrPGayvxieR13bgX1SBR', 'record-room-oo87sc3zz-jacobzang5150-3576.vercel.app'],
+  ['dpl_CPmbr5LzHBQFtZTn1wzxdkDWCBMS', 'record-room-87lzyzf2n-jacobzang5150-3576.vercel.app'],
+  ['dpl_35yAjZovuLdMZzgXHJRHst3z4SHT', 'record-room-fvjmin6ug-jacobzang5150-3576.vercel.app'],
+  ['dpl_EC1S7efKCj6RSFTMfpi8WZRXHy13', 'record-room-27cc3lkzb-jacobzang5150-3576.vercel.app'],
+  ['dpl_327mtu4t3AaNxhB5L5dsfMLaPgjk', 'record-room-69rulmobj-jacobzang5150-3576.vercel.app'],
+  ['dpl_8gjA8wZjvDEtBWPwV2zvXj6iRTuN', 'record-room-2hq9f22lq-jacobzang5150-3576.vercel.app'],
+  ['dpl_FT735AXHyx9ghE7TvVLP3xE4RxBb', 'record-room-img07knoj-jacobzang5150-3576.vercel.app'],
+  ['dpl_52daEhea1rYWifaHnaJ9LHiJp7ox', 'record-room-3jsbhq5fr-jacobzang5150-3576.vercel.app'],
+  ['dpl_HLM1sci3YPEZuFFCcFtaooNeU6cA', 'record-room-3hd592i6h-jacobzang5150-3576.vercel.app'],
+  ['dpl_5D9kfoSSPnRCuczSPSxeXLLVfTQ3', 'record-room-drw8fn28n-jacobzang5150-3576.vercel.app'],
+  ['dpl_6HGtxGzaydMASycqWHb5FT5QrA1k', 'record-room-fus5o088j-jacobzang5150-3576.vercel.app'],
+  ['dpl_26cXk7ZSKbStN4jZxxib8HVgqgwr', 'record-room-9prp0roh8-jacobzang5150-3576.vercel.app'],
+  ['dpl_5JKozZ1rTGGQpMQHPHk6aUwvaQHw', 'record-room-4tnyyq5f9-jacobzang5150-3576.vercel.app'],
+  ['dpl_AAKbznASR6d8YasHTXFFpDFp1U6K', 'record-room-mf5g0caxf-jacobzang5150-3576.vercel.app'],
+  ['dpl_HLu9YstiZ8QQDPPbS7kvVJWDTvQv', 'record-room-2si6o6qth-jacobzang5150-3576.vercel.app'],
+  ['dpl_4cmwUidNwGc6oybgMFJ2Hg1V1Uuu', 'record-room-rkiwnzkz6-jacobzang5150-3576.vercel.app'],
+  ['dpl_A87vCPbkhwSsXeaTadhHVW69477v', 'record-room-l1cj7q13i-jacobzang5150-3576.vercel.app'],
+  ['dpl_AScDKPfNgn2PGcipy1MVMHcURNdg', 'record-room-hs0bsecu6-jacobzang5150-3576.vercel.app'],
+];

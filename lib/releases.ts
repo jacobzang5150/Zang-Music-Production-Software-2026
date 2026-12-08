@@ -1,9 +1,89 @@
-export const currentRelease = {
-  id: '2026-12-07-instant-timer-controls',
-  title: 'Instant timer controls',
-  items: ['Start, pause, resume, and reset now update the timer immediately. Your time saves in the background.'],
-};
-// Every published deployment gets a fresh notice, even for a small follow-up fix.
-export function releaseVersion() {
-  return process.env.VERCEL_DEPLOYMENT_ID || process.env.VERCEL_URL || currentRelease.id;
+import {legacyReleaseViews} from './legacy-release-views.ts';
+
+type Note = [topic: string, detail: string, text: string];
+type Release = {id: string; notes: Note[]};
+export type ReleaseDigest = {id: string; items: {topic: string; text: string}[]};
+
+// Append releases in publication order. Reuse a detail key only when the new
+// text fully supersedes the previous note about that detail.
+const history: Release[] = [
+  {id: '2026-12-05-invoice-settings', notes: [
+    ['Invoices', 'rows', 'Add notes to invoices without entering a quantity or price.'],
+    ['Invoice settings', 'footer', 'Customize your terms and choose which payment handles appear on invoices.'],
+  ]},
+  {id: '2026-12-05-invoice-settings-refined', notes: [
+    ['Invoice settings', 'footer', 'Under Google Drive settings, customize your terms and add clickable Venmo, PayPal, or Cash App handles.'],
+  ]},
+  {id: '2026-12-05-live-invoice-preview', notes: [
+    ['Invoice settings', 'preview', 'The footer preview updates as you select payment accounts.'],
+  ]},
+  {id: '2026-12-06-personal-invoice-headers', notes: [
+    ['Invoice settings', 'header', 'Choose a subtitle and contact details for your invoice header. Settings stay open when you switch tabs.'],
+  ]},
+  {id: '2026-12-06-roomier-invoice-settings', notes: [
+    ['Invoice settings', 'layout', 'Preview the header above the editing controls.'],
+  ]},
+  {id: '2026-12-06-current-invoice-download-date', notes: [
+    ['Invoices', 'download', 'PDFs use the download date and include both last names in the filename.'],
+  ]},
+  {id: '2026-12-06-invoice-alignment', notes: [
+    ['Invoices', 'due', 'Edit the payment due date in the invoice menu. It defaults to 30 days from today.'],
+  ]},
+  {id: '2026-12-06-consistent-theme-colors', notes: [
+    ['Themes', 'colors', 'Icons and workspace accents follow your selected palette.'],
+  ]},
+  {id: '2026-12-06-restore-toolbar-sizing', notes: [
+    ['Themes', 'buttons', 'Toolbar buttons use their original size across themes.'],
+  ]},
+  {id: '2026-12-06-completion-substages', notes: [
+    ['Completion stages', 'progress', 'Use the three-dot menu to set a deadline or add a substage. Check the stage and its substages to earn its percentage.'],
+  ]},
+  {id: '2026-12-06-substage-alignment', notes: [
+    ['Completion stages', 'layout', 'Indented substages align with their parent on desktop and mobile.'],
+  ]},
+  {id: '2026-12-06-substage-connectors', notes: [
+    ['Completion stages', 'layout', 'A small connecting line groups each indented substage with its parent.'],
+  ]},
+  {id: '2026-12-07-project-timers', notes: [
+    ['Project timers', 'tracking', 'Track time beneath Budget. Running and paused timers are saved when you close the browser.'],
+  ]},
+  {id: '2026-12-07-project-timer-dial', notes: [
+    ['Project timers', 'dial', 'A clock hand tracks each minute alongside the digital readout.'],
+  ]},
+  {id: '2026-12-07-active-timer-list', notes: [
+    ['Project timers', 'sidebar', 'Reopen running timers from the desktop sidebar.'],
+  ]},
+  {id: '2026-12-07-paused-timer-list', notes: [
+    ['Project timers', 'sidebar', 'Reopen running or paused timers from the desktop sidebar, or from the project on mobile. Reset removes a timer from the list.'],
+  ]},
+  {id: '2026-12-07-smooth-timer-sweep', notes: [
+    ['Project timers', 'dial', 'The clock hand sweeps smoothly through each minute.'],
+  ]},
+  {id: '2026-12-07-instant-timer-controls', notes: [
+    ['Project timers', 'controls', 'Start, pause, resume, and reset respond immediately while your time saves in the background.'],
+  ]},
+  {id: '2026-12-08-personal-release-recap', notes: [
+    ['What’s new', 'recap', 'When you return, one recap brings together the updates you missed.'],
+  ]},
+];
+
+export const currentReleaseId = history[history.length - 1].id;
+
+export function missedUpdates(receipts: string[], firstVisit: boolean): ReleaseDigest | null {
+  const seen = new Set(receipts);
+  const lastSeen = history.reduce((last, release, i) => {
+    const aliases = legacyReleaseViews[i] || [];
+    return seen.has(release.id) || aliases.some(alias => seen.has(alias)) ? i : last;
+  }, -1);
+  const missed = history.slice(firstVisit && lastSeen < 0 ? -1 : lastSeen + 1);
+  if (!missed.length) return null;
+  const topics = new Map<string, Map<string, string>>();
+  for (const release of missed) {
+    for (const [topic, detail, text] of release.notes) {
+      const details = topics.get(topic) ?? new Map<string, string>();
+      details.set(detail, text);
+      topics.set(topic, details);
+    }
+  }
+  return {id: currentReleaseId, items: Array.from(topics, ([topic, details]) => ({topic, text: [...details.values()].join(' ')}))};
 }
