@@ -58,9 +58,5 @@
 .active-timer-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .active-timer-list time { margin-left: auto; font-variant-numeric: tabular-nums; }
 @media (max-width: 900px) {
-  .shell > aside .active-timers { order: -1; padding: 0 0 4px; margin: 0; }
-  .active-timers h3 { display: none; }
-  .active-timer-list { display: flex; gap: 8px; overflow-x: auto; }
-  .active-timer-list button { flex: none; width: auto; max-width: 80vw; }
-  .shell:has(.active-timers) > main { padding-bottom: calc(130px + env(safe-area-inset-bottom)); }
+  .shell > aside .active-timers { display: none; }
 }
