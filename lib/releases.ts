@@ -68,6 +68,9 @@ const history: Release[] = [
   {id: '2026-12-08-delivered-project-order', notes: [
     ['Home', 'ongoing-order', 'Delivered projects stay in the ongoing list below active work and above on-hold projects.'],
   ]},
+  {id: '2026-12-08-compact-project-cards', notes: [
+    ['Home', 'card-layout', 'Project and overdub cards place names at the top left and the type beside its icon at the top right. Choose client name or project name as the primary text in Settings.'],
+  ]},
 ];
 
 export const currentReleaseId = history[history.length - 1].id;
