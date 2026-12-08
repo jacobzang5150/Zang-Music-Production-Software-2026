@@ -1,7 +1,7 @@
 export const currentRelease = {
-  id: '2026-12-07-paused-timer-list',
-  title: 'Paused project timers',
-  items: ['Paused timers stay in the desktop sidebar until reset. On mobile, open a timer from its project.'],
+  id: '2026-12-07-smooth-timer-sweep',
+  title: 'Smoother project timer',
+  items: ['The clock hand and progress ring now sweep smoothly through each minute.'],
 };
 // Every published deployment gets a fresh notice, even for a small follow-up fix.
 export function releaseVersion() {

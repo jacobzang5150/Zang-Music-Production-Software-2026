@@ -16,6 +16,8 @@ export default function ProjectTimer({name, timer = initial, disabled, requested
   onSave: (timer: TimerState) => Promise<boolean>;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
+  const hand = useRef<SVGPathElement>(null);
+  const sweep = useRef<SVGCircleElement>(null);
   const pending = useRef(false);
   const [open, setOpen] = useState(false);
   const [now, setNow] = useState(Date.now);
@@ -33,15 +35,24 @@ export default function ProjectTimer({name, timer = initial, disabled, requested
 
   useEffect(() => {
     if (!open || !running) return;
-    const tick = () => setNow(Date.now());
-    tick();
-    const interval = window.setInterval(tick, 250);
-    document.addEventListener('visibilitychange', tick);
-    return () => {
-      clearInterval(interval);
-      document.removeEventListener('visibilitychange', tick);
-    };
-  }, [open, running]);
+    let frame = 0;
+    let displayedSecond = -1;
+    function paint() {
+      const time = Date.now();
+      const elapsed = elapsedTime({elapsedMs: timer.elapsedMs, startedAt: timer.startedAt}, time);
+      const fraction = (elapsed % 60_000) / 60_000;
+      hand.current?.setAttribute('transform', `rotate(${fraction * 360} 100 100)`);
+      sweep.current?.setAttribute('stroke-dasharray', `${fraction} ${1 - fraction}`);
+      const second = Math.floor(elapsed / 1000);
+      if (second !== displayedSecond) {
+        displayedSecond = second;
+        setNow(time);
+      }
+      frame = requestAnimationFrame(paint);
+    }
+    frame = requestAnimationFrame(paint);
+    return () => cancelAnimationFrame(frame);
+  }, [open, running, timer.elapsedMs, timer.startedAt]);
 
   async function change(reset = false) {
     if (pending.current || disabled) return;
@@ -82,13 +93,13 @@ export default function ProjectTimer({name, timer = initial, disabled, requested
       <div className="project-timer-face">
         <svg viewBox="0 0 200 200" aria-hidden="true" focusable="false">
           <circle className="timer-track" cx="100" cy="100" r="86"/>
-          <circle className="timer-sweep" cx="100" cy="100" r="86" pathLength="1"
+          <circle ref={sweep} className="timer-sweep" cx="100" cy="100" r="86" pathLength="1"
             strokeDasharray={`${minuteFraction} ${1 - minuteFraction}`} transform="rotate(-90 100 100)"/>
           {Array.from({length: 60}, (_, index) =>
             <line key={index} className="timer-graduation" x1="100" x2="100" y1="5"
               y2={index % 5 === 0 ? 20 : 13} transform={`rotate(${index * 6} 100 100)`}/>
           )}
-          <path className="timer-hand" d="M98 107 L99 23 Q100 18 101 23 L102 107 Z"
+          <path ref={hand} className="timer-hand" d="M98 107 L99 23 Q100 18 101 23 L102 107 Z"
             transform={`rotate(${minuteFraction * 360} 100 100)`}/>
           <circle className="timer-hub" cx="100" cy="100" r="5"/>
         </svg>
