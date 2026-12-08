@@ -48,7 +48,7 @@ export default function RecordRoom({children}:{children:ReactNode}){
  const field=(k:'first'|'last',label:string)=><label>{label}<input required maxLength={80} autoComplete={k==='first'?'given-name':'family-name'} value={draft[k]} onChange={e=>edit({...draft,[k]:e.target.value})}/></label>;
  const setting=step==='settings'||step==='setup';
  function showSettings(){values(settings);mail(accountEmail);del(false);confirmEmail('');go('settings')}
- function closeSettings(){if(history.state?.rrSettings)history.back();else go('workspace')}
+ function closeSettings(){go('workspace');if(history.state?.rrSettings)history.back()}
  useEffect(()=>{if(step!=='workspace'&&step!=='settings')return;
   function pop(){if(history.state?.rrSettings)showSettings();else if(step==='settings')go('workspace')}
   window.addEventListener('popstate',pop);return()=>window.removeEventListener('popstate',pop)

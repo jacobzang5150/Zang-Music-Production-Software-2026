@@ -71,6 +71,9 @@ const history: Release[] = [
   {id: '2026-12-08-compact-project-cards', notes: [
     ['Home', 'card-layout', 'Project and overdub cards place names at the top left and the type beside its icon at the top right. Choose client name or project name as the primary text in Settings.'],
   ]},
+  {id: '2026-12-08-settings-close-first-save', notes: [
+    ['Settings', 'save-close', 'Saving settings closes the window on the first successful save.'],
+  ]},
 ];
 
 export const currentReleaseId = history[history.length - 1].id;
