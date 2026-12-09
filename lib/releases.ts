@@ -91,6 +91,9 @@ const history: Release[] = [
   {id: '2026-12-09-template-back-navigation', notes: [
     ['Projects', 'template-navigation', 'Use the top back arrow or your mouse Back button to return from Templates to the new form. Rename is on the left side of the template footer. Substage inputs end at the right edge of the parent stage’s name field.'],
   ]},
+  {id: '2026-12-09-template-action-order', notes: [
+    ['Projects', 'template-actions', 'Template actions run left to right as Save, Save as, and Use template. Use template is the highlighted action on the right.'],
+  ]},
 ];
 
 export const currentReleaseId = history[history.length - 1].id;
