@@ -97,6 +97,9 @@ const history: Release[] = [
   {id: '2026-12-09-mobile-header-layout', notes: [
     ['Mobile', 'header', 'Settings is at the top left. Drive, history, and notifications stay in a row at the top right, with the redundant workspace breadcrumb removed.'],
   ]},
+  {id: '2026-12-09-light-header', notes: [
+    ['Appearance', 'light-header', 'The header now uses a light surface with readable text in light mode across all palettes.'],
+  ]},
 ];
 
 export const currentReleaseId = history[history.length - 1].id;
