@@ -77,6 +77,9 @@ const history: Release[] = [
   {id: '2026-12-08-reuse-exact-drive-folders', notes: [
     ['Google Drive', 'folder-creation', 'Automatic folder setup reuses folders with the exact expected name, preserving their files and creating only missing folders.'],
   ]},
+  {id: '2026-12-09-project-and-overdub-templates', notes: [
+    ['Projects', 'templates', 'Open Templates beside the close button in New Project or New Overdub. Save a reusable form and choose when to apply it. New forms open with their starter fields.'],
+  ]},
 ];
 
 export const currentReleaseId = history[history.length - 1].id;

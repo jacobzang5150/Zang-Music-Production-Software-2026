@@ -316,3 +316,15 @@ input,select{max-width:100%}
 .card-heading .cover{flex-shrink:0}
 .card-heading .type{white-space:nowrap}
 .card-heading .project-name{margin:6px 0 0}
+
+.modal-head .project-templates-trigger{right:66px;width:auto;height:34px;padding:6px 12px;font-size:12px;border:1px solid var(--line);border-radius:6px;background:var(--mint);color:var(--ink)}
+.project-template-editor{background:var(--mint);border-color:var(--accent)}
+.project-template-editor .modal-head,.project-template-editor .modal-footer{background:color-mix(in srgb,var(--accent) 16%,var(--mint))}
+.project-template-editor .form-body,.project-template-editor .project-template-save{background:color-mix(in srgb,var(--accent) 7%,var(--mint))}
+.project-template-toolbar{display:flex;align-items:end;gap:12px;margin-bottom:24px}
+.project-template-toolbar label{flex:1;min-width:0}
+.project-template-save{padding:0 26px 22px}
+.project-template-save p{margin-top:12px}
+@media(max-width:600px){.project-template-toolbar{flex-wrap:wrap}.project-template-editor .modal-footer{flex-wrap:wrap}.project-template-editor .modal-footer button{flex:1}}
+
+.modal-head:has(.project-templates-trigger){padding-right:185px}

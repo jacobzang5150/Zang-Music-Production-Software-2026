@@ -1,0 +1,69 @@
+'use client';
+import {useEffect, useRef, useState} from 'react';
+import {applyProjectTemplate, templateFromProject, type SavedProjectTemplate} from '@/lib/project-templates';
+import {newProject, newOverdub, type Project} from '@/lib/projects';
+
+type Draft = Project & {revision: number};
+type Item = SavedProjectTemplate & {kind: 'project' | 'overdub'};
+
+export function useProjectTemplates(draft: Draft | null, edit: (project: Draft | null) => void) {
+  const original = useRef<Draft | null>(null);
+  const [open, setOpen] = useState(false), [items, setItems] = useState<Item[]>([]);
+  const [name, setName] = useState(''), [selection, select] = useState('');
+  const [busy, setBusy] = useState(false), [loaded, setLoaded] = useState(false), [message, status] = useState('');
+  const kind: Item['kind'] = draft?.type === 'Overdub' ? 'overdub' : 'project';
+  useEffect(() => {if (!draft) {setOpen(false);original.current = null}}, [draft]);
+  async function load() {
+    setBusy(true);status('');
+    try {
+      const response = await fetch('/api/project-templates', {cache: 'no-store'});
+      if (!response.ok) throw Error('Could not load templates. Open Templates to retry.');
+      setItems(((await response.json()) as {items: Item[]}).items);setLoaded(true);
+    } catch (error) {status((error as Error).message)} finally {setBusy(false)}
+  }
+  function begin() {
+    if (!draft) return;
+    original.current = structuredClone(draft);
+    setName('');select('');status('');setOpen(true);setLoaded(false);
+    edit({...draft, id: crypto.randomUUID()});
+    void load();
+  }
+  function done() {edit(original.current);original.current = null;setOpen(false)}
+  function choose(value: string) {
+    select(value);setName('');status('');
+    const item = items.find(item => item.kind === kind && item.name === value);
+    edit(item ? applyProjectTemplate(item.model) : kind === 'overdub' ? newOverdub() : newProject());
+  }
+  async function save() {
+    if (!draft || busy) return;
+    setBusy(true);status('');
+    try {
+      const model = templateFromProject(draft), title = name.trim();
+      if (!title) throw Error('Enter a template name.');
+      const response = await fetch('/api/project-templates', {method: 'PUT', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({kind, name: title, model})});
+      const result = await response.json() as {error?: string};
+      if (!response.ok) throw Error(result.error || 'Could not save template.');
+      setItems(old => [...old, {kind, name: title, model}].sort((a, b) => a.name.localeCompare(b.name)));
+      select(title);setName('');status('Template saved.');
+    } catch (error) {status((error as Error).message)} finally {setBusy(false)}
+  }
+  async function remove() {
+    if (!selection || !confirm('Delete this template?')) return;
+    setBusy(true);status('');
+    try {
+      const response = await fetch('/api/project-templates', {method: 'DELETE', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({kind, name: selection})});
+      if (!response.ok) throw Error('Could not delete template.');
+      setItems(old => old.filter(item => item.kind !== kind || item.name !== selection));
+      select('');status('Template deleted.');
+    } catch (error) {status((error as Error).message)} finally {setBusy(false)}
+  }
+  function apply() {
+    if (!draft) return;
+    const fresh = applyProjectTemplate(templateFromProject(draft));
+    // Keep this form's identity when applying, with fresh stage and song IDs.
+    edit({...fresh, id: original.current!.id});
+    original.current = null;setOpen(false);
+  }
+  return {open, begin, done, items: items.filter(item => item.kind === kind), name, setName,
+    selection, choose, busy, loaded, message, save, remove, apply};
+}
