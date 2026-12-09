@@ -74,6 +74,9 @@ const history: Release[] = [
   {id: '2026-12-08-settings-close-first-save', notes: [
     ['Settings', 'save-close', 'Saving settings closes the window on the first successful save.'],
   ]},
+  {id: '2026-12-08-reuse-exact-drive-folders', notes: [
+    ['Google Drive', 'folder-creation', 'Automatic folder setup reuses folders with the exact expected name, preserving their files and creating only missing folders.'],
+  ]},
 ];
 
 export const currentReleaseId = history[history.length - 1].id;

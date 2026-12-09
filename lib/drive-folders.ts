@@ -68,13 +68,14 @@ export class DriveFolderSetup{
    const params=new URLSearchParams({q:`mimeType = '${DRIVE_FOLDER}' and trashed = false and ${parent?`'${quote(parent)}' in parents`:"'me' in owners"}`,fields:`nextPageToken,files(${DRIVE_FIELDS})`,pageSize:'1000',orderBy:'createdTime',supportsAllDrives:'true',includeItemsFromAllDrives:'true'});
    if(pageToken)params.set('pageToken',pageToken);
    const result=await (await this.api.request('files?'+params)).json() as {files:DriveFile[];nextPageToken?:string};
-   const match=result.files.find(file=>normalizeFolderName(file.name)===normalizeFolderName(name));if(match)return match;pageToken=result.nextPageToken;
+   const match=result.files.find(file=>file.mimeType===DRIVE_FOLDER&&file.name===name);if(match)return match;pageToken=result.nextPageToken;
   }while(pageToken);
  }
  async ensure(key:string,name:string,parent:string,client=false):Promise<{file:DriveFile;reservation:FolderReservation}>{
   const id=await folderKey(this.account,key);let reservation=this.records.get(id);
   if(!reservation){
-   const existing=key==='workspace:root'?undefined:await this.find(name,parent);
+   // Reuse only an exact folder name in its destination (or a legacy client at My Drive root).
+   const existing=await this.find(name,parent)||(client?await this.find(name,this.root):undefined);
    const generated=existing?existing.id:((await (await this.api.request('files/generateIds?count=1&space=drive&type=files')).json()) as {ids:string[]}).ids[0];
    if(!generated)throw new Error('Google could not reserve a folder ID. Please retry.');
    reservation=await folderRequest<FolderReservation>('PUT',{id,account:this.account,folderId:generated,parent:existing?.parents?.[0]||parent,name,mayCreate:!existing});

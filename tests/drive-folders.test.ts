@@ -113,3 +113,37 @@ test('migration preserves registered client IDs, skips trash and leaves other ro
  assert.equal([...f.files.values()].filter(f=>f.name==='Record Room').length,1)
  }finally{globalThis.fetch=real}
 });
+
+
+test('enabling setup adopts the exact existing workspace, client, project and subfolders without touching files',async()=>{
+ const initial:DriveFile[]=[
+  {id:'workspace',name:'Record Room',mimeType:DRIVE_FOLDER,parents:['root-id']},
+  {id:'client',name:'Artist',mimeType:DRIVE_FOLDER,parents:['root-id']},
+  {id:'album',name:'Album',mimeType:DRIVE_FOLDER,parents:['client']},
+  ...['EDITS','MIXES','MASTERS'].map(name=>({id:name,name,mimeType:DRIVE_FOLDER,parents:['album']})),
+  {id:'audio',name:'Original.wav',mimeType:'audio/wav',parents:['MIXES']},
+ ];
+ const real=globalThis.fetch,f=fixture(initial);globalThis.fetch=f.fetchMock;
+ try{
+  const p={id:'a',client:'Artist',name:'Album'};
+  assert.equal((await (await manager()).project(p)).file.id,'album');
+  assert.equal((await (await manager()).project(p)).file.id,'album');
+  assert.equal(f.creates,0);assert.deepEqual(f.files.get('client')?.parents,['workspace']);
+  assert.deepEqual(f.files.get('audio'),initial.find(f=>f.id==='audio'));
+ }finally{globalThis.fetch=real}
+});
+test('similar names, same-name files and same-name folders elsewhere do not suppress creation',async()=>{
+ const real=globalThis.fetch,f=fixture([
+  {id:'workspace',name:'Record Room',mimeType:DRIVE_FOLDER,parents:['root-id']},
+  {id:'client',name:'Artist',mimeType:DRIVE_FOLDER,parents:['workspace']},
+  {id:'case',name:'album',mimeType:DRIVE_FOLDER,parents:['client']},
+  {id:'space',name:'Album ',mimeType:DRIVE_FOLDER,parents:['client']},
+  {id:'file',name:'Album',mimeType:'text/plain',parents:['client']},
+  {id:'elsewhere',name:'Album',mimeType:DRIVE_FOLDER,parents:['other-client']},
+ ]);globalThis.fetch=f.fetchMock;
+ try{
+  const result=await (await manager()).project({id:'a',client:'Artist',name:'Album'});
+  assert.equal(result.file.name,'Album');assert.deepEqual(result.file.parents,['client']);
+  assert(!['case','space','file','elsewhere'].includes(result.file.id));assert.equal(f.creates,4);
+ }finally{globalThis.fetch=real}
+});
