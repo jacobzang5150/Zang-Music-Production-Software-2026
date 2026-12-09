@@ -12,14 +12,22 @@ export async function GET() {
   return error ? Response.json({error: 'Could not load templates.'}, {status: 503})
     : Response.json({items: data}, {headers: {'Cache-Control': 'no-store'}});
 }
-export async function PUT(req: Request) {
+export async function PUT(req: Request) {return write(req, false)}
+export async function PATCH(req: Request) {return write(req, true)}
+async function write(req: Request, update: boolean) {
   const user = await getChatGPTUser();
   if (!user) return new Response(null, {status: 401});
   const input = key.extend({model: projectTemplateSchema}).safeParse(await req.json().catch(() => null));
   if (!input.success) return Response.json({error: input.error.issues[0].message}, {status: 400});
   const {name, kind, model} = input.data;
   if ((model.type === 'Overdub') !== (kind === 'overdub')) return new Response(null, {status: 400});
-  // A name collision never overwrites another saved template.
+  if (update) {
+    const {data, error} = await (await serverAuth()).from('rr_project_templates').update({model})
+      .eq('owner', user.id).eq('kind', kind).eq('name', name).select('name');
+    if (error) return Response.json({error: 'Could not save template.'}, {status: 503});
+    return data?.length ? Response.json({ok: true}) : Response.json({error: 'Template was deleted. Use Save as to create a new one.'}, {status: 404});
+  }
+  // Save as creates a separate template and reports duplicate names.
   const {error} = await (await serverAuth()).from('rr_project_templates').insert({owner: user.id, name, kind, model});
   return error ? Response.json({error: error.code === '23505' ? 'That template name is already in use.' : 'Could not save template.'}, {status: error.code === '23505' ? 409 : 503})
     : Response.json({ok: true});

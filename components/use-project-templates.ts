@@ -34,16 +34,16 @@ export function useProjectTemplates(draft: Draft | null, edit: (project: Draft |
     const item = items.find(item => item.kind === kind && item.name === value);
     edit(item ? applyProjectTemplate(item.model) : kind === 'overdub' ? newOverdub() : newProject());
   }
-  async function save() {
+  async function save(copy = false) {
     if (!draft || busy) return;
     setBusy(true);status('');
     try {
-      const model = templateFromProject(draft), title = name.trim();
+      const model = templateFromProject(draft), title = copy ? name.trim() : selection;
       if (!title) throw Error('Enter a template name.');
-      const response = await fetch('/api/project-templates', {method: 'PUT', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({kind, name: title, model})});
+      const response = await fetch('/api/project-templates', {method: copy ? 'PUT' : 'PATCH', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({kind, name: title, model})});
       const result = await response.json() as {error?: string};
       if (!response.ok) throw Error(result.error || 'Could not save template.');
-      setItems(old => [...old, {kind, name: title, model}].sort((a, b) => a.name.localeCompare(b.name)));
+      setItems(old => [...old.filter(item => item.kind !== kind || item.name !== title), {kind, name: title, model}].sort((a, b) => a.name.localeCompare(b.name)));
       select(title);setName('');status('Template saved.');
     } catch (error) {status((error as Error).message)} finally {setBusy(false)}
   }

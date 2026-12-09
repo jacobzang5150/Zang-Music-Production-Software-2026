@@ -80,6 +80,10 @@ const history: Release[] = [
   {id: '2026-12-09-project-and-overdub-templates', notes: [
     ['Projects', 'templates', 'Open Templates beside the close button in New Project or New Overdub. Save a reusable form and choose when to apply it. New forms open with their starter fields.'],
   ]},
+  {id: '2026-12-09-template-saving-and-drive-storage', notes: [
+    ['Projects', 'templates', 'Templates have clearer field spacing. Save updates the selected template, while Save as creates another.'],
+    ['Google Drive', 'storage', 'The Drive window shows your Google storage usage, remaining space, and percentage used.'],
+  ]},
 ];
 
 export const currentReleaseId = history[history.length - 1].id;

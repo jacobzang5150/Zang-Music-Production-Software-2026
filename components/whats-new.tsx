@@ -32,7 +32,7 @@ export default function WhatsNew({enabled}: {enabled: boolean}) {
   if (!release) return null;
   return <dialog ref={dialog} className="whats-new-dialog" aria-labelledby="whats-new-title" onCancel={e=>{e.preventDefault();dismiss();}}>
     <button className="whats-new-close" type="button" aria-label="Close what's new" onClick={dismiss}><X size={20}/></button>
-    <p className="whats-new-eyebrow">WHAT’S NEW IN RECORD ROOM</p><h2 id="whats-new-title">Your update recap</h2>
+    <p className="whats-new-eyebrow" id="whats-new-title">WHAT’S NEW IN RECORD ROOM</p>
     <ul>{release.items.map(item=><li key={item.topic}><strong>{item.topic}</strong><br/>{item.text}</li>)}</ul>
     <button className="primary" type="button" onClick={dismiss}>Got it</button>
   </dialog>;
