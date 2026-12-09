@@ -357,3 +357,13 @@ input,select{max-width:100%}
 @media(max-width:600px){.project-template-editor .modal-footer .template-rename{flex:0 0 auto;margin-right:auto}.modal-head .template-back{top:calc(20px + env(safe-area-inset-top))}}
 
 .stage-editor .substage-editor:has(+ .substage-editor)::after{left:10px;top:50%;bottom:-8px}
+
+@media(max-width:900px){
+ .shell>main>header>.breadcrumb{display:none}
+ .shell>main>header>.rr-mobile-gear{display:inline-grid;place-items:center;width:44px;height:44px;min-height:44px;flex:0 0 44px;padding:9px}
+ .shell>main>header>.header-actions{margin-left:auto;justify-content:flex-end;gap:10px;min-width:0}
+ .shell>main>header>.header-actions :is(.drive-connection,.history-trigger,.notification-menu>summary){width:44px;flex-shrink:0}
+ .shell>main>header:has(.rr-header-upload){align-items:flex-start}
+ .shell>main>header>.header-actions:has(.rr-header-upload){flex:1;max-width:calc(100% - 54px);flex-wrap:wrap}
+ .shell>main>header .rr-header-upload{order:10;flex-basis:100%;width:100%;min-width:0}
+}

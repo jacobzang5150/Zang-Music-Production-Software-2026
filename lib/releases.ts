@@ -94,6 +94,9 @@ const history: Release[] = [
   {id: '2026-12-09-template-action-order', notes: [
     ['Projects', 'template-actions', 'Template actions run left to right as Save, Save as, and Use template. Use template is the highlighted action on the right.'],
   ]},
+  {id: '2026-12-09-mobile-header-layout', notes: [
+    ['Mobile', 'header', 'Settings is at the top left. Drive, history, and notifications stay in a row at the top right, with the redundant workspace breadcrumb removed.'],
+  ]},
 ];
 
 export const currentReleaseId = history[history.length - 1].id;
