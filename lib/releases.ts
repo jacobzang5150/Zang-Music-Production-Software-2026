@@ -88,6 +88,9 @@ const history: Release[] = [
     ['Projects', 'templates', 'Rename saved templates with the Rename button. Save updates their contents, and Save as creates another template. Substage fields match the form theme and align with their parent’s name field.'],
     ['Google Drive', 'storage', 'The storage usage bar is centered in the Drive footer.'],
   ]},
+  {id: '2026-12-09-template-back-navigation', notes: [
+    ['Projects', 'template-navigation', 'Use the top back arrow or your mouse Back button to return from Templates to the new form. Rename is on the left side of the template footer. Substage inputs end at the right edge of the parent stage’s name field.'],
+  ]},
 ];
 
 export const currentReleaseId = history[history.length - 1].id;

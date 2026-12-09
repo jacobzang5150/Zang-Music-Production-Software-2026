@@ -1,6 +1,7 @@
 'use client';
 import {useEffect, useRef, useState} from 'react';
 import {applyProjectTemplate, templateFromProject, type SavedProjectTemplate} from '@/lib/project-templates';
+import {connectProjectTemplateHistory} from '@/lib/project-template-history';
 import {newProject, newOverdub, type Project} from '@/lib/projects';
 
 type Draft = Project & {revision: number};
@@ -8,12 +9,22 @@ type Item = SavedProjectTemplate & {kind: 'project' | 'overdub'};
 
 export function useProjectTemplates(draft: Draft | null, edit: (project: Draft | null) => void) {
   const original = useRef<Draft | null>(null);
+  const navigation = useRef<ReturnType<typeof connectProjectTemplateHistory> | null>(null);
   const [open, setOpen] = useState(false), [items, setItems] = useState<Item[]>([]);
   const [name, setName] = useState(''), [selection, select] = useState('');
   const [naming, setNaming] = useState<'rename' | 'copy' | null>(null);
   const [busy, setBusy] = useState(false), [loaded, setLoaded] = useState(false), [message, status] = useState('');
   const kind: Item['kind'] = draft?.type === 'Overdub' ? 'overdub' : 'project';
   useEffect(() => {if (!draft) {setOpen(false);original.current = null}}, [draft]);
+  useEffect(() => {
+    if (!open) return;
+    const history = connectProjectTemplateHistory(window, () => {
+      if (!original.current) return;
+      edit(original.current);original.current = null;setOpen(false);
+    });
+    navigation.current = history;
+    return () => {history.dispose();if (navigation.current === history) navigation.current = null};
+  }, [open, edit]);
   async function load() {
     setBusy(true);status('');
     try {
@@ -29,7 +40,7 @@ export function useProjectTemplates(draft: Draft | null, edit: (project: Draft |
     edit({...draft, id: crypto.randomUUID()});
     void load();
   }
-  function done() {edit(original.current);original.current = null;setOpen(false)}
+  function done() {navigation.current?.close();edit(original.current);original.current = null;setOpen(false)}
   function choose(value: string) {
     select(value);setName('');setNaming(null);status('');
     const item = items.find(item => item.kind === kind && item.name === value);
@@ -79,6 +90,7 @@ export function useProjectTemplates(draft: Draft | null, edit: (project: Draft |
     if (!draft) return;
     const fresh = applyProjectTemplate(templateFromProject(draft));
     // Keep this form's identity when applying, with fresh stage and song IDs.
+    navigation.current?.close();
     edit({...fresh, id: original.current!.id});
     original.current = null;setOpen(false);
   }
