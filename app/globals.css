@@ -367,3 +367,11 @@ input,select{max-width:100%}
  .shell>main>header>.header-actions:has(.rr-header-upload){flex:1;max-width:calc(100% - 54px);flex-wrap:wrap}
  .shell>main>header .rr-header-upload{order:10;flex-basis:100%;width:100%;min-width:0}
 }
+
+@media(max-width:900px){
+ .session-order-heading{white-space:nowrap}
+ .list-top .tabs:has(>.session-order-heading){flex-shrink:0}
+ .list-top:has(.session-order-heading) .search{flex:1;min-width:0;max-width:220px}
+ .list-top:has(.session-order-heading) .search input{min-width:0;width:100%}
+ .list-top:has(.session-order-heading) .search svg{flex-shrink:0}
+}

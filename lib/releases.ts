@@ -100,6 +100,9 @@ const history: Release[] = [
   {id: '2026-12-09-light-header', notes: [
     ['Appearance', 'light-header', 'The header now uses a light surface with readable text in light mode across all palettes.'],
   ]},
+  {id: '2026-12-09-mobile-session-order-heading', notes: [
+    ['Mobile', 'queue-heading', 'Session order stays on one line beside the project search field.'],
+  ]},
 ];
 
 export const currentReleaseId = history[history.length - 1].id;
