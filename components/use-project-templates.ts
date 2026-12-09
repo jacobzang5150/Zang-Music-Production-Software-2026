@@ -10,6 +10,7 @@ export function useProjectTemplates(draft: Draft | null, edit: (project: Draft |
   const original = useRef<Draft | null>(null);
   const [open, setOpen] = useState(false), [items, setItems] = useState<Item[]>([]);
   const [name, setName] = useState(''), [selection, select] = useState('');
+  const [naming, setNaming] = useState<'rename' | 'copy' | null>(null);
   const [busy, setBusy] = useState(false), [loaded, setLoaded] = useState(false), [message, status] = useState('');
   const kind: Item['kind'] = draft?.type === 'Overdub' ? 'overdub' : 'project';
   useEffect(() => {if (!draft) {setOpen(false);original.current = null}}, [draft]);
@@ -24,13 +25,13 @@ export function useProjectTemplates(draft: Draft | null, edit: (project: Draft |
   function begin() {
     if (!draft) return;
     original.current = structuredClone(draft);
-    setName('');select('');status('');setOpen(true);setLoaded(false);
+    setName('');setNaming(null);select('');status('');setOpen(true);setLoaded(false);
     edit({...draft, id: crypto.randomUUID()});
     void load();
   }
   function done() {edit(original.current);original.current = null;setOpen(false)}
   function choose(value: string) {
-    select(value);setName('');status('');
+    select(value);setName('');setNaming(null);status('');
     const item = items.find(item => item.kind === kind && item.name === value);
     edit(item ? applyProjectTemplate(item.model) : kind === 'overdub' ? newOverdub() : newProject());
   }
@@ -44,7 +45,24 @@ export function useProjectTemplates(draft: Draft | null, edit: (project: Draft |
       const result = await response.json() as {error?: string};
       if (!response.ok) throw Error(result.error || 'Could not save template.');
       setItems(old => [...old.filter(item => item.kind !== kind || item.name !== title), {kind, name: title, model}].sort((a, b) => a.name.localeCompare(b.name)));
-      select(title);setName('');status('Template saved.');
+      select(title);setName('');setNaming(null);status('Template saved.');
+    } catch (error) {status((error as Error).message)} finally {setBusy(false)}
+  }
+  function beginRename() {setName(selection);setNaming('rename');status('')}
+  function beginCopy() {setName('');setNaming('copy');status('')}
+  function cancelNaming() {setName('');setNaming(null);status('')}
+  async function rename() {
+    if (!selection || busy) return;
+    const title = name.trim();
+    if (!title) {status('Enter a template name.');return}
+    setBusy(true);status('');
+    try {
+      const response = await fetch('/api/project-templates', {method: 'PATCH', headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({kind, name: selection, newName: title})});
+      const result = await response.json() as {error?: string};
+      if (!response.ok) throw Error(result.error || 'Could not rename template.');
+      setItems(old => old.map(item => item.kind === kind && item.name === selection ? {...item, name: title} : item).sort((a,b) => a.name.localeCompare(b.name)));
+      select(title);setName('');setNaming(null);status('Template renamed.');
     } catch (error) {status((error as Error).message)} finally {setBusy(false)}
   }
   async function remove() {
@@ -54,7 +72,7 @@ export function useProjectTemplates(draft: Draft | null, edit: (project: Draft |
       const response = await fetch('/api/project-templates', {method: 'DELETE', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({kind, name: selection})});
       if (!response.ok) throw Error('Could not delete template.');
       setItems(old => old.filter(item => item.kind !== kind || item.name !== selection));
-      select('');status('Template deleted.');
+      select('');setNaming(null);setName('');status('Template deleted.');
     } catch (error) {status((error as Error).message)} finally {setBusy(false)}
   }
   function apply() {
@@ -65,5 +83,5 @@ export function useProjectTemplates(draft: Draft | null, edit: (project: Draft |
     original.current = null;setOpen(false);
   }
   return {open, begin, done, items: items.filter(item => item.kind === kind), name, setName,
-    selection, choose, busy, loaded, message, save, remove, apply};
+    selection, choose, busy, loaded, message, save, remove, apply, naming, beginRename, beginCopy, cancelNaming, rename};
 }

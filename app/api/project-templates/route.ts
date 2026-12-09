@@ -17,7 +17,17 @@ export async function PATCH(req: Request) {return write(req, true)}
 async function write(req: Request, update: boolean) {
   const user = await getChatGPTUser();
   if (!user) return new Response(null, {status: 401});
-  const input = key.extend({model: projectTemplateSchema}).safeParse(await req.json().catch(() => null));
+  const raw = await req.json().catch(() => null);
+  if (update && raw && typeof raw === 'object' && 'newName' in raw) {
+    const renamed = key.extend({newName: z.string().trim().min(1).max(80)}).safeParse(raw);
+    if (!renamed.success) return Response.json({error: 'Enter a template name between 1 and 80 characters.'}, {status: 400});
+    const {name, kind, newName} = renamed.data;
+    const {data, error} = await (await serverAuth()).from('rr_project_templates').update({name: newName})
+      .eq('owner', user.id).eq('kind', kind).eq('name', name).select('name');
+    if (error) return Response.json({error: error.code === '23505' ? 'That template name is already in use.' : 'Could not rename template.'}, {status: error.code === '23505' ? 409 : 503});
+    return data?.length ? Response.json({ok: true}) : Response.json({error: 'This template was deleted. Save as a new template.'}, {status: 404});
+  }
+  const input = key.extend({model: projectTemplateSchema}).safeParse(raw);
   if (!input.success) return Response.json({error: input.error.issues[0].message}, {status: 400});
   const {name, kind, model} = input.data;
   if ((model.type === 'Overdub') !== (kind === 'overdub')) return new Response(null, {status: 400});

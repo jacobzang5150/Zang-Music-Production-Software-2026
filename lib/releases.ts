@@ -84,6 +84,10 @@ const history: Release[] = [
     ['Projects', 'templates', 'Templates have clearer field spacing. Save updates the selected template, while Save as creates another.'],
     ['Google Drive', 'storage', 'The Drive window shows your Google storage usage, remaining space, and percentage used.'],
   ]},
+  {id: '2026-12-09-template-renaming-and-substage-layout', notes: [
+    ['Projects', 'templates', 'Rename saved templates with the Rename button. Save updates their contents, and Save as creates another template. Substage fields match the form theme and align with their parent’s name field.'],
+    ['Google Drive', 'storage', 'The storage usage bar is centered in the Drive footer.'],
+  ]},
 ];
 
 export const currentReleaseId = history[history.length - 1].id;
