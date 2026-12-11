@@ -2,7 +2,9 @@ import { z } from 'zod';
 const id=z.string().min(1).max(80);
 export const deliverablesUrlSchema=z.string().trim().max(2048).refine(value=>{if(!value)return true;try{const url=new URL(value);return ['https:','http:'].includes(url.protocol)&&!!url.hostname&&!url.username&&!url.password}catch{return false}},'Enter a valid http or https link').optional();
 // Legacy numeric values are neutral until a user explicitly selects a rating.
+export function currentProjectDate(now=new Date()){return [now.getFullYear(),String(now.getMonth()+1).padStart(2,'0'),String(now.getDate()).padStart(2,'0')].join('-')}
 export const ProjectSchema=z.object({id,
+ startDate:z.string().refine(s=>{if(s==='')return true;if(!/^\d{4}-\d{2}-\d{2}$/.test(s))return false;const d=new Date(s+'T00:00:00Z');return Number.isFinite(d.getTime())&&d.toISOString().slice(0,10)===s},'Enter a valid start date').optional(),
  timer:z.object({elapsedMs:z.number().int().nonnegative().safe(),startedAt:z.number().int().nonnegative().safe().nullable()}).optional(),
  driveClientPending:z.boolean().optional(),driveNamePending:z.boolean().optional(),driveNameSynced:z.string().max(160).optional(),onHold:z.boolean().optional(),deliverablesUrl:deliverablesUrlSchema,driveSharingProcessedUrl:deliverablesUrlSchema,notes:z.string().max(10000,'Notes must be 10,000 characters or fewer.').optional(),clientId:id.optional(),deliveredAt:z.string().datetime().nullable().optional(),paymentReceivedAt:z.string().datetime().nullable().optional(),client:z.string().trim().min(1).max(120),name:z.string().trim().min(1).max(160),type:z.enum(['LP','EP','Single','Overdub']),instrumentType:z.string().trim().min(1).max(120).optional(),guitarType:z.enum(['Acoustic','Electric','Both']).optional(),deadline:z.string().refine(s=>{if(s==='')return true;if(!/^\d{4}-\d{2}-\d{2}$/.test(s))return false;const d=new Date(s+'T00:00:00Z');return Number.isFinite(d.getTime())&&d.toISOString().slice(0,10)===s},'Enter a valid deadline or leave it blank').default(''),priorityEnabled:z.boolean().optional(),priority:z.number().int().min(1).max(5),stages:z.array(z.object({id,name:z.string().trim().min(1).max(80),weight:z.number().min(0).max(100),substages:z.array(z.object({id,name:z.string().trim().min(1).max(80)})).max(30).optional(),deadline:z.string().datetime().optional()})).min(1).max(30),songs:z.array(z.object({id,name:z.string().trim().min(1).max(160),completed:z.array(id)})).min(1).max(100)}).superRefine((p,c)=>{if(p.paymentReceivedAt&&!p.deliveredAt)c.addIssue({code:'custom',message:'Mark the project delivered before recording payment'});if(Math.abs(p.stages.reduce((s,x)=>s+x.weight,0)-100)>.001)c.addIssue({code:'custom',message:'Stage weights must total 100%'});if((p.type==='Single'||p.type==='Overdub')&&p.songs.length!==1)c.addIssue({code:'custom',message:'Singles and overdubs need exactly one song'});if(p.type==='Overdub'&&!p.guitarType&&!p.instrumentType)c.addIssue({code:'custom',message:'Choose or create an instrument'});if(p.type!=='Overdub'&&(p.guitarType||p.instrumentType))c.addIssue({code:'custom',message:'Instrument type applies only to overdubs'});if(new Set(p.stages.map(x=>x.id)).size!==p.stages.length||new Set(p.songs.map(x=>x.id)).size!==p.songs.length)c.addIssue({code:'custom',message:'Duplicate IDs'});const stageIds=p.stages.flatMap(stage=>[stage.id,...(stage.substages||[]).map(child=>child.id)]);
 const known=new Set(stageIds);
@@ -50,7 +52,7 @@ export function removeStage(stages:Project['stages'],index:number):Project['stag
 }
 
 export function newOverdub(idFactory:()=>string=()=>crypto.randomUUID()):Project&{revision:number}{
-  return {id:idFactory(),revision:0,client:'',name:'',type:'Overdub',deadline:'',priority:3,
+  return {id:idFactory(),revision:0,startDate:currentProjectDate(),client:'',name:'',type:'Overdub',deadline:'',priority:3,
     stages:[{id:idFactory(),name:'Tracking',weight:70},{id:idFactory(),name:'Revisions',weight:30}],
     songs:[{id:idFactory(),name:'',completed:[]}]};
 }
@@ -66,7 +68,7 @@ export function blankStages(idFactory:()=>string=()=>crypto.randomUUID()):Projec
   return Array.from({length:5},()=>({id:idFactory(),name:'',weight:20}));
 }
 export function newProject(idFactory:()=>string=()=>crypto.randomUUID()):Project&{revision:number}{
-  return {id:idFactory(),revision:0,client:'',name:'',type:'EP',deadline:'',priority:3,stages:blankStages(idFactory),songs:[{id:idFactory(),name:'',completed:[]}]};
+  return {id:idFactory(),revision:0,startDate:currentProjectDate(),client:'',name:'',type:'EP',deadline:'',priority:3,stages:blankStages(idFactory),songs:[{id:idFactory(),name:'',completed:[]}]};
 }
 export function deadlineLabel(p:Project,options?:Intl.DateTimeFormatOptions){
   return p.deadline?new Date(p.deadline+'T12:00:00').toLocaleDateString(undefined,options):'No deadline';

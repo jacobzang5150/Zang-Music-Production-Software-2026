@@ -1,5 +1,5 @@
 import {z} from 'zod';
-import {ProjectSchema, type Project} from './projects.ts';
+import {ProjectSchema, currentProjectDate, type Project} from './projects.ts';
 
 const text = (max: number) => z.string().trim().max(max);
 const shape = ProjectSchema.innerType().shape;
@@ -26,7 +26,7 @@ export function templateFromProject(project: Project): ProjectTemplate {
 }
 export function applyProjectTemplate(model: ProjectTemplate, id = () => crypto.randomUUID()): Project & {revision: number} {
   return {
-    ...model, id: id(), revision: 0,
+    ...model, id: id(), revision: 0, startDate: currentProjectDate(),
     stages: model.stages.map(stage => ({...stage, id: id(), substages: stage.substages?.map(child => ({...child, id: id()}))})),
     songs: model.songs.map(song => ({...song, id: id(), completed: []})),
   };

@@ -103,6 +103,9 @@ const history: Release[] = [
   {id: '2026-12-09-mobile-session-order-heading', notes: [
     ['Mobile', 'queue-heading', 'Session order stays on one line beside the project search field.'],
   ]},
+  {id: '2026-12-11-project-start-date', notes: [
+    ['Projects', 'start-date', 'Set a start date beside Deadline when creating or editing a project or overdub. New projects default to today, and you can choose any past or future date for your records.'],
+  ]},
 ];
 
 export const currentReleaseId = history[history.length - 1].id;

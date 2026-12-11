@@ -375,3 +375,6 @@ input,select{max-width:100%}
  .list-top:has(.session-order-heading) .search input{min-width:0;width:100%}
  .list-top:has(.session-order-heading) .search svg{flex-shrink:0}
 }
+
+.project-date-fields.fields{grid-template-columns:repeat(4,minmax(0,1fr))}
+@media(max-width:700px){.project-date-fields.fields{grid-template-columns:repeat(2,minmax(0,1fr))}.project-date-fields.fields>:first-child,.project-date-fields.fields>:last-child{grid-column:1/-1}}
