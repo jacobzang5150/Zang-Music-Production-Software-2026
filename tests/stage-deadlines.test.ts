@@ -2,7 +2,7 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {ProjectSchema,moveStage,adjustStageWeight,newOverdub,type Project} from '../lib/projects.ts';
 import {nextStageDeadline,stageCountdown,localStageDeadline} from '../lib/stage-deadlines.ts';
-function project(id='p'):Project{return {...newOverdub(),id,client:'Sample Artist',name:'Record',stages:[{id:'tracking',name:'Tracking',weight:70,deadline:'2026-11-14T15:00:00.000Z'},{id:'mix',name:'Mix',weight:30,deadline:'2026-11-15T15:00:00.000Z'}],songs:[{id:'one',name:'Song',completed:[]}]};}
+function project(id='p'):Project{return {...newOverdub(),instrumentType:'Guitar',id,client:'Sample Artist',name:'Record',stages:[{id:'tracking',name:'Tracking',weight:70,deadline:'2026-11-14T15:00:00.000Z'},{id:'mix',name:'Mix',weight:30,deadline:'2026-11-15T15:00:00.000Z'}],songs:[{id:'one',name:'Song',completed:[]}]};}
 test('stage deadlines are optional, validate, and survive parsing, reordering and weight edits',()=>{
  const p=project(),parsed=ProjectSchema.parse(p);assert.equal(parsed.stages[0].deadline,p.stages[0].deadline);assert(ProjectSchema.safeParse({...p,stages:p.stages.map(({deadline,...stage})=>stage)}).success);
  assert(!ProjectSchema.safeParse({...p,stages:[{...p.stages[0],deadline:'2026-02-30T12:00:00Z'},p.stages[1]]}).success);

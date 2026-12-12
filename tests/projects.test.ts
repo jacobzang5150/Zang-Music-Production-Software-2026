@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {ProjectSchema,songProgress,progress,rankProjects,score,daysLeft,type Project} from '../lib/projects.ts';
+import {ProjectSchema,stageComplete,songProgress,progress,rankProjects,score,daysLeft,type Project} from '../lib/projects.ts';
 const p:Project={id:'p',name:'Record',client:'Artist',type:'EP',deadline:'2026-10-10',priority:3,stages:[{id:'a',name:'Tracking',weight:70},{id:'b',name:'Mix',weight:30}],songs:[{id:'s',name:'First',completed:['a']},{id:'t',name:'Second',completed:[]}]};
 const now=new Date(2026,9,7,12);
 test('weighted completion and album average',()=>{assert.equal(songProgress(p,p.songs[0]),70);assert.equal(progress(p),35);assert.equal(progress({...p,songs:p.songs.map(s=>({...s,completed:['a','b']}))}),100)});
@@ -244,4 +244,20 @@ test('overdubs start empty, accept custom instruments, and preserve legacy guita
  assert.equal(instrumentName(ProjectSchema.parse({...od,instrumentType:'Pedal steel'})),'Pedal steel');
  assert.equal(instrumentName(ProjectSchema.parse({...od,guitarType:'Both'})),'Acoustic + electric guitar');
  assert.equal(ProjectSchema.safeParse({...od,instrumentType:' '}).success,false)
+});
+
+test('parent and substages each account for half of the stage weight',()=>{
+ const stage={id:'mix',name:'Mix',weight:100,substages:[{id:'review',name:'Review'}]};
+ const project={...p,stages:[stage]};
+ const song=(...completed:string[])=>({...p.songs[0],completed});
+ assert.equal(songProgress(project,song()),0);
+ assert.equal(songProgress(project,song('review')),50);
+ assert.equal(songProgress(project,song('mix')),50);
+ assert.equal(songProgress(project,song('mix','review')),100);
+ assert.equal(stageComplete(stage,song('review')),false);
+ const twoSubstages={...project,stages:[{...stage,substages:[...stage.substages,{id:'revise',name:'Revise'}]}]};
+ assert.equal(songProgress(twoSubstages,song('review')),25);
+ assert.equal(songProgress(twoSubstages,song('review','revise')),50);
+ assert.equal(songProgress(twoSubstages,song('mix','review')),75);
+ assert.equal(progress({...twoSubstages,songs:[song('review'),song('mix','review','revise')]}),62.5);
 });

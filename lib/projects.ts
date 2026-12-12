@@ -15,7 +15,18 @@ export function instrumentName(p:Project){return p.instrumentType||(p.guitarType
 export function stageComplete(stage:Project['stages'][number],song:Project['songs'][number]){
  return song.completed.includes(stage.id) && (stage.substages||[]).every(child=>song.completed.includes(child.id));
 }
-export function songProgress(p:Project,s:Project['songs'][number]){return p.stages.reduce((v,t)=>v+(stageComplete(t,s)?t.weight:0),0);}
+export function songProgress(project:Project,song:Project['songs'][number]){
+ const completed=new Set(song.completed);
+ return project.stages.reduce((total,stage)=>{
+  const parentComplete=completed.has(stage.id);
+  const substages=stage.substages||[];
+  if(!substages.length)return total+(parentComplete?stage.weight:0);
+  const checkedSubstages=substages.filter(child=>completed.has(child.id)).length;
+  const parentCredit=parentComplete?stage.weight/2:0;
+  const substageCredit=(stage.weight/2)*(checkedSubstages/substages.length);
+  return total+parentCredit+substageCredit;
+ },0);
+}
 export function progress(p:Project){return p.songs.reduce((v,s)=>v+songProgress(p,s),0)/p.songs.length;}
 export function daysLeft(p:Project,today=new Date()){if(!p.deadline||p.onHold)return Infinity;const day=new Date(today.getFullYear(),today.getMonth(),today.getDate());const [y,m,d]=p.deadline.split('-').map(Number);return Math.round((Date.UTC(y,m-1,d)-Date.UTC(day.getFullYear(),day.getMonth(),day.getDate()))/86400000);}
 // Favor finishing work: completion raises the multiplier from 1x to 5x.

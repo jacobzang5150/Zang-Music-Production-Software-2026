@@ -130,6 +130,9 @@ const history: Release[] = [
   {id: '2026-12-12-clearer-queue-explanation', notes: [
     ['Queue', 'ordering-help', 'How is this ordered? now explains each ranking factor and shows how an album and a single are compared.'],
   ]},
+  {id: '2026-12-12-substage-partial-completion', notes: [
+    ['Completion stages', 'progress', 'Use the three-dot menu to set a deadline or add a substage. A stage with substages gives half its completion weight to the parent checkbox and splits the other half evenly across its substages.'],
+  ]},
 ];
 
 export const currentReleaseId = history[history.length - 1].id;
