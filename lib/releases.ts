@@ -118,6 +118,9 @@ const history: Release[] = [
   {id: '2026-12-12-skip-mac-drive-sidecars', notes: [
     ['Google Drive', 'folder-upload', 'Folder uploads preserve the folder structure and skip Mac metadata files beginning with ._.'],
   ]},
+  {id: '2026-12-12-quiet-drive-setup', notes: [
+    ['Google Drive', 'background-setup', 'Drive folder setup and link sharing run quietly in the background. The Drive window shows a message if setup needs your attention.'],
+  ]},
 ];
 
 export const currentReleaseId = history[history.length - 1].id;
