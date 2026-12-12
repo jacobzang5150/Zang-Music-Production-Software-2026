@@ -13,3 +13,10 @@ export async function PUT(req:Request){
     return respond({resource:'clients',owner:user.userId,action:'save',project:parsed.data,revision:revisionCheck.data.revision});
   }catch{return Response.json({error:'Invalid client data'},{status:400})}
 }
+
+export async function DELETE(req:Request){
+ const user=await getChatGPTUser();if(!user)return Response.json({error:'Sign in to delete clients.'},{status:401});
+ const input=z.object({id:z.string().min(1).max(80),revision:z.number().int().positive()}).safeParse(await req.json().catch(()=>null));
+ if(!input.success)return Response.json({error:'Invalid client.'},{status:400});
+ return respond({resource:'clients',owner:user.userId,action:'delete',...input.data});
+}

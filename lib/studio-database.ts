@@ -80,7 +80,7 @@ export async function operate(claims:StudioRequest,secret:string,url:string,seed
     if(claims.action==='list'){
       const records=[];
       for(let offset=0;;offset+=500){const q=base();q.set('order','id.asc');q.set('limit','500');q.set('offset',String(offset));const rows=await getRows(table,q);records.push(...rows.map(r=>({...r.data,revision:r.revision,...(resource==='projects'?{createdAt:r.created_at??null,...(r.timer_state?{timer:r.timer_state,timerVersion:r.timer_version}:{})}:{})})));if(rows.length<500)break;}
-      return reply(records);
+      return reply(resource==='clients'?records.filter((record:any)=>!record.deleted):records);
     }
     if(resource==='driveAuth'){
       const q=base();q.set('id','eq.connection');
@@ -130,13 +130,33 @@ export async function operate(claims:StudioRequest,secret:string,url:string,seed
       return reply({error:'Invalid folder operation'},400);
     }
     if(resource==='clients'){
+      if(claims.action==='delete'){
+        if(typeof claims.id!=='string'||!claims.id||claims.id.length>80||!Number.isInteger(claims.revision)||claims.revision!<1)return reply({error:'Invalid client'},400);
+        const q=base();q.set('id','eq.'+claims.id);q.set('revision','eq.'+claims.revision);
+        const rows=await getRows(table,q);
+        if(!rows.length)return reply({error:'Client changed. Reload before deleting.'},409);
+        // Keep only identity for existing project references, and erase contact details.
+        const data={id:rows[0].id,name:rows[0].data.name,deleted:true};
+        const saved=await fetch(root+table+'?'+q,{method:'PATCH',headers,body:JSON.stringify({data,revision:claims.revision!+1})});
+        if(!saved.ok)throw Error('Client deletion failed');
+        return (await saved.json() as any[]).length?reply({ok:true}):reply({error:'Client changed. Reload before deleting.'},409);
+      }
       if(claims.action!=='save'||!Number.isInteger(claims.revision)||claims.revision!<0)return reply({error:'Invalid client operation'},400);
       const parsed=ClientSchema.safeParse(claims.project);if(!parsed.success)return reply({error:parsed.error.issues[0].message},400);
-      if(claims.revision===0)return reply(await ensureClient(parsed.data.name));
+      if(claims.revision===0){
+        const client=await ensureClient(parsed.data.name);
+        if(!client.deleted)return reply(client);
+        const q=base();q.set('id','eq.'+client.id);q.set('revision','eq.'+client.revision);
+        const data={id:client.id,name:client.name};
+        const restored=await fetch(root+table+'?'+q,{method:'PATCH',headers,body:JSON.stringify({data,revision:client.revision+1})});
+        if(!restored.ok)throw Error('Client creation failed');
+        return (await restored.json() as any[]).length?reply({...data,revision:client.revision+1}):reply({error:'Client changed. Please retry.'},409);
+      }
       const q=base();q.set('id','eq.'+parsed.data.id);q.set('revision','eq.'+claims.revision);
       const rows=await getRows(table,q);
       if(!rows.length)return reply({error:'Client changed in another tab. Reload clients before saving again.'},409);
       const previous=rows[0].data;
+      if(previous.deleted)return reply({error:'Client was deleted.'},409);
       if(parsed.data.name!==previous.name)return reply({error:'Client profiles keep the saved client name.'},400);
       const data={...previous,...parsed.data};
       const saved=await fetch(root+table+'?'+q,{method:'PATCH',headers,body:JSON.stringify({data,revision:claims.revision!+1})});

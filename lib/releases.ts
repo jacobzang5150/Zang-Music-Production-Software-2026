@@ -109,6 +109,9 @@ const history: Release[] = [
   {id: '2026-12-11-client-profiles', notes: [
     ['Clients', 'profiles', 'Clients replaces Leads with an alphabetical list of your saved clients. Open a profile to save phone, email, company, website, address, and notes.'],
   ]},
+  {id: '2026-12-11-delete-client-contact', notes: [
+    ['Clients', 'delete', 'Delete a client’s contact details from the trash icon at the bottom right of their profile.'],
+  ]},
 ];
 
 export const currentReleaseId = history[history.length - 1].id;

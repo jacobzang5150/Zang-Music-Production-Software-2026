@@ -390,3 +390,5 @@ input,select{max-width:100%}
 .client-profile-actions{display:flex;align-items:center;gap:16px;margin-top:22px;flex-wrap:wrap}
 .client-profile-actions>span{color:var(--muted);font-size:13px}
 @media(max-width:600px){.client-profile{padding:18px}.client-profile-grid{grid-template-columns:minmax(0,1fr)}.client-profile input,.client-profile textarea{font-size:16px}}
+
+.client-profile-actions .client-delete{margin-left:auto;min-width:44px;min-height:44px;padding:10px}

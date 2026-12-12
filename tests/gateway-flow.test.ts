@@ -100,5 +100,16 @@ test('gateway integrates saved clients, ownership, revision checks, delivery and
   r=await call('driveAuth','save',{project:storedAuth,revision:1});assert.equal(r.status,200);
   r=await call('driveAuth','delete',{},'owner-b');assert.equal(r.status,200);assert.equal(tables.studio_drive_auth.length,1);
   r=await call('driveAuth','delete');assert.equal(r.status,200);assert.equal(tables.studio_drive_auth.length,0);
+  r=await call('clients','delete',{id:client.id,revision:2},'owner-b');assert.equal(r.status,409);
+  r=await call('clients','delete',{id:client.id,revision:1});assert.equal(r.status,409);
+  r=await call('clients','delete',{id:client.id,revision:2});assert.equal(r.status,200);
+  r=await call('clients','list');assert(!r.data.some((item:any)=>item.id===client.id));
+  const deleted=tables.studio_clients.find(item=>item.id===client.id);
+  assert.deepEqual(deleted.data,{id:client.id,name:client.name,deleted:true});
+  r=await call('clients','save',{project:client,revision:2});assert.equal(r.status,409);
+  const retained=tables.studio_projects.find(item=>item.id===project.id);
+  r=await call('projects','save',{project:retained.data,revision:retained.revision});assert.equal(r.status,200);
+  r=await call('clients','list');assert(!r.data.some((item:any)=>item.id===client.id));
+  r=await call('clients','save',{project:{id:'fresh',name:client.name},revision:0});assert.equal(r.status,200);assert.equal(r.data.id,client.id);assert.equal(r.data.email,undefined);
  }finally{globalThis.fetch=oldFetch;g.Deno=oldDeno;delete g.__gatewayTestKey;await unlink(file).catch(()=>{})}
 });
