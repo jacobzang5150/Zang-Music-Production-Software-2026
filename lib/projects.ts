@@ -20,13 +20,13 @@ export function progress(p:Project){return p.songs.reduce((v,s)=>v+songProgress(
 export function daysLeft(p:Project,today=new Date()){if(!p.deadline||p.onHold)return Infinity;const day=new Date(today.getFullYear(),today.getMonth(),today.getDate());const [y,m,d]=p.deadline.split('-').map(Number);return Math.round((Date.UTC(y,m-1,d)-Date.UTC(day.getFullYear(),day.getMonth(),day.getDate()))/86400000);}
 // Favor finishing work: completion raises the multiplier from 1x to 5x.
 // Use the project's average completion so track count does not dominate the queue.
-export function score(p:Project,today=new Date()){
- const completion=Math.max(0,Math.min(100,progress(p)))/100;
+export function score(p:Project,today=new Date(),weightCompletion=true){
+ const completion=weightCompletion?Math.max(0,Math.min(100,progress(p)))/100:0;
  const completionBoost=1+4*completion;
  const days=daysLeft(p,today);
  return completionBoost*(p.priorityEnabled?1+(p.priority-3)*0.2:1)/Math.max(1,(Number.isFinite(days)?days:30)+1);
 }
-export function rankProjects(ps:Project[],today=new Date()){return [...ps].filter(p=>!p.deliveredAt).sort((a,b)=>{const da=daysLeft(a,today),db=daysLeft(b,today);return Number(!!a.onHold)-Number(!!b.onHold)||Number(db<0)-Number(da<0)||score(b,today)-score(a,today)||da-db||a.client.localeCompare(b.client)||a.name.localeCompare(b.name);});}
+export function rankProjects(ps:Project[],today=new Date(),weightCompletion=true){return [...ps].filter(p=>!p.deliveredAt).sort((a,b)=>{const da=daysLeft(a,today),db=daysLeft(b,today);return Number(!!a.onHold)-Number(!!b.onHold)||Number(db<0)-Number(da<0)||score(b,today,weightCompletion)-score(a,today,weightCompletion)||da-db||a.client.localeCompare(b.client)||a.name.localeCompare(b.name);});}
 
 /** Move a stage in 5-point steps, consuming/giving weight only below it. */
 export function adjustStageWeight(stages:Project['stages'],index:number,requested:number):Project['stages'] {

@@ -121,6 +121,9 @@ const history: Release[] = [
   {id: '2026-12-12-quiet-drive-setup', notes: [
     ['Google Drive', 'background-setup', 'Drive folder setup and link sharing run quietly in the background. The Drive window shows a message if setup needs your attention.'],
   ]},
+  {id: '2026-12-12-queue-completion-setting', notes: [
+    ['Queue', 'completion-weight', 'Use Settings to choose whether completion affects Queue order. With the switch off, the Queue uses deadlines and priority.'],
+  ]},
 ];
 
 export const currentReleaseId = history[history.length - 1].id;
