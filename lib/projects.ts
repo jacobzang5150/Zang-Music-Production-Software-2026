@@ -82,6 +82,10 @@ export function blankStages(idFactory:()=>string=()=>crypto.randomUUID()):Projec
 export function newProject(idFactory:()=>string=()=>crypto.randomUUID()):Project&{revision:number}{
   return {id:idFactory(),revision:0,startDate:currentProjectDate(),client:'',name:'',type:'EP',deadline:'',priority:3,stages:blankStages(idFactory),songs:[{id:idFactory(),name:'',completed:[]}]};
 }
+export function startDateLabel(p:Pick<Project,'startDate'>){
+  return p.startDate?new Date(p.startDate+'T12:00:00').toLocaleDateString():'—';
+}
+
 export function deadlineLabel(p:Project,options?:Intl.DateTimeFormatOptions){
   return p.deadline?new Date(p.deadline+'T12:00:00').toLocaleDateString(undefined,options):'No deadline';
 }

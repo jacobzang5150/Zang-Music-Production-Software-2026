@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {currentProjectDate,newProject,newOverdub,ProjectSchema,daysLeft,rankProjects,progress} from '../lib/projects.ts';
+import {startDateLabel,currentProjectDate,newProject,newOverdub,ProjectSchema,daysLeft,rankProjects,progress} from '../lib/projects.ts';
 import {templateFromProject,applyProjectTemplate} from '../lib/project-templates.ts';
 test('new forms and template-created projects default to the local calendar date',()=>{
  const today=currentProjectDate();
@@ -19,4 +19,11 @@ test('past and future dates persist without changing project ranking, deadlines 
  assert.deepEqual(rankProjects([older,other]).map(p=>p.id),rankProjects([future,other]).map(p=>p.id));
  assert(ProjectSchema.safeParse({...project,startDate:undefined}).success);
  assert(!ProjectSchema.safeParse({...project,startDate:'2026-02-30'}).success);
+});
+
+test('completed cards show the edited local start date even when creation was later',()=>{
+ const project={createdAt:'2026-12-12T10:00:00Z',startDate:'2026-03-08'};
+ assert.equal(startDateLabel(project),new Date(2026,2,8).toLocaleDateString());
+ assert.equal(startDateLabel({...project,startDate:''}),'—');
+ assert.equal(startDateLabel({}),'—');
 });

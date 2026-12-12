@@ -136,6 +136,9 @@ const history: Release[] = [
   {id: '2026-12-12-background-saves', notes: [
     ['Workspace', 'background-saves', 'Check off stages, edit projects and keep moving while changes save in the background. You can also close budgets and invoices while edits sync. If a save fails, use Retry to send it again.'],
   ]},
+  {id: '2026-12-12-completed-start-date', notes: [
+    ['Projects', 'start-date', 'Set a start date beside Deadline when creating or editing a project or overdub. New projects default to today. Completed cards now show the date you chose, even if you entered the project later.'],
+  ]},
 ];
 
 export const currentReleaseId = history[history.length - 1].id;
