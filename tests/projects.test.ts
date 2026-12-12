@@ -5,7 +5,7 @@ const p:Project={id:'p',name:'Record',client:'Artist',type:'EP',deadline:'2026-1
 const now=new Date(2026,9,7,12);
 test('weighted completion and album average',()=>{assert.equal(songProgress(p,p.songs[0]),70);assert.equal(progress(p),35);assert.equal(progress({...p,songs:p.songs.map(s=>({...s,completed:['a','b']}))}),100)});
 test('validates weights, type constraints, dates, priority and unknown stage IDs',()=>{assert(ProjectSchema.safeParse(p).success);for(const q of [{...p,stages:[{id:'a',name:'A',weight:50}]},{...p,type:'Single'},{...p,deadline:'2026-02-30'},{...p,deadline:'2026-99-99'},{...p,priority:6},{...p,songs:[{...p.songs[0],completed:['missing']}]}])assert(!ProjectSchema.safeParse(q).success)});
-test('deadline uses calendar days and ranking excludes delivered work',()=>{assert.equal(daysLeft(p,now),3);assert.equal(score(p,now),(1+4*.35)/4);const done={...p,id:'done',deliveredAt:'2026-10-07T00:00:00.000Z',songs:p.songs.map(s=>({...s,completed:['a','b']}))};assert.deepEqual(rankProjects([done,p],now).map(p=>p.id),['p'])});
+test('deadline uses calendar days and ranking excludes delivered work',()=>{assert.equal(daysLeft(p,now),3);assert.equal(score(p,now),Math.sqrt(2)*(1+4*.35)/4);const done={...p,id:'done',deliveredAt:'2026-10-07T00:00:00.000Z',songs:p.songs.map(s=>({...s,completed:['a','b']}))};assert.deepEqual(rankProjects([done,p],now).map(p=>p.id),['p'])});
 test('overdue first, then completion and deadline; legacy ratings have no effect',()=>{const late={...p,id:'late',deadline:'2026-10-06',priority:1};const high={...p,id:'high',priority:5};const due={...p,id:'due',deadline:'2026-10-07'};assert.deepEqual(rankProjects([p,high,due,late],now).map(p=>p.id),['late','due','p','high']);assert.equal(score({...p,priority:1},now),score(high,now));assert.deepEqual(rankProjects([p,high],now).map(p=>p.id),['p','high']);assert.deepEqual(rankProjects([high,p],now).map(p=>p.id),['high','p'])});
 
 test('stage changes preserve earlier weights and total exactly 100',async()=>{
@@ -127,12 +127,18 @@ test('queue favors near-complete work while retaining deadline urgency',()=>{
   assert(points.every(Number.isFinite));assert(points.every((n,i)=>i===0||n>points[i-1]));
  }
 });
-test('equal completion is ranked equally across project sizes and overdubs',()=>{
+test('larger projects receive a baseline boost even when completion weighting is off',()=>{
  const song={id:'one',name:'Song',completed:['a']};
  const single={...p,type:'Single' as const,songs:[song]};
  const overdub={...single,type:'Overdub' as const,guitarType:'Electric' as const};
  const album={...p,type:'LP' as const,songs:Array.from({length:12},(_,i)=>({...song,id:String(i)}))};
- assert.equal(score(single,now),score(overdub,now));assert.equal(score(album,now),score(single,now));
+ const ep={...album,id:'ep',type:'EP' as const,songs:album.songs.slice(0,4)};
+ for(const useCompletion of [true,false]){
+  assert.equal(score(single,now,useCompletion),score(overdub,now,useCompletion));
+  assert.deepEqual(rankProjects([single,ep,album],now,useCompletion),[album,ep,single]);
+  const urgent={...single,deadline:'2026-10-07'};
+  assert.equal(rankProjects([album,urgent],now,useCompletion)[0],urgent);
+ }
 });
 
 test('delivery and payment lifecycle controls Projects, Graphs and Work queue consistently',async()=>{
