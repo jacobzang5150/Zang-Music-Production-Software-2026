@@ -115,6 +115,9 @@ const history: Release[] = [
   {id: '2026-12-12-drive-folder-drop', notes: [
     ['Google Drive', 'folder-upload', 'Drop entire folders into Google Drive to upload their files and preserve nested and empty folders.'],
   ]},
+  {id: '2026-12-12-skip-mac-drive-sidecars', notes: [
+    ['Google Drive', 'folder-upload', 'Folder uploads preserve the folder structure and skip Mac metadata files beginning with ._.'],
+  ]},
 ];
 
 export const currentReleaseId = history[history.length - 1].id;

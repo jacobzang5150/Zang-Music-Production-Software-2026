@@ -15,6 +15,7 @@ export async function folderDropJobs(
  }
  async function addEntry(entry: FileSystemEntry, parent: () => DriveFile) {
   if (entry.isFile) {
+   if (entry.name.startsWith('._')) return;
    addFile(await new Promise<File>((resolve, reject) => (entry as FileSystemFileEntry).file(resolve, reject)), parent);
    return;
   }
@@ -40,6 +41,8 @@ export async function folderDropJobs(
   }
  }
  for (const entry of entries) await addEntry(entry, () => destination);
- for (const file of files) addFile(file, () => destination);
+ for (const file of files) {
+  if (!file.name.startsWith('._')) addFile(file, () => destination);
+ }
  return jobs;
 }
