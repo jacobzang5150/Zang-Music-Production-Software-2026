@@ -127,6 +127,9 @@ const history: Release[] = [
   {id: '2026-12-12-queue-song-count', notes: [
     ['Queue', 'completion-weight', 'Projects with more songs get extra Queue weight alongside deadlines and priority. The song-count boost applies whether completion weighting is on or off in Settings.'],
   ]},
+  {id: '2026-12-12-clearer-queue-explanation', notes: [
+    ['Queue', 'ordering-help', 'How is this ordered? now explains each ranking factor and shows how an album and a single are compared.'],
+  ]},
 ];
 
 export const currentReleaseId = history[history.length - 1].id;
