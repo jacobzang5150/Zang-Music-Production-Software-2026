@@ -51,7 +51,12 @@ test('gateway integrates saved clients, ownership, revision checks, delivery and
   let r=await call('clients','save',{project:{id:'ignored',name:'Artist'},revision:0});assert.equal(r.status,200);const client=r.data;
   r=await call('clients','save',{project:{id:'other',name:' artist '},revision:0});assert.equal(r.data.id,client.id);assert.equal(tables.studio_clients.length,1);
   r=await call('clients','list',{},'owner-b');assert.deepEqual(r.data,[]);
-  const draft=newOverdub();draft.name='Song';draft.client=client.name;draft.clientId=client.id;draft.songs[0].name='Song';draft.stages[0].deadline='2026-11-14T18:00:00.000Z';
+  r=await call('clients','save',{project:{...client,phone:'555-0100',email:'artist@example.com',notes:'Prefers email'},revision:client.revision});
+  assert.equal(r.status,200);assert.equal(r.data.phone,'555-0100');assert.equal(r.data.revision,2);
+  r=await call('clients','save',{project:{...client,phone:'stale'},revision:1});assert.equal(r.status,409);
+  r=await call('clients','save',{project:{...client,phone:'other account'},revision:2},'owner-b');assert.equal(r.status,409);
+  r=await call('clients','save',{project:{id:'new',name:'Artist'},revision:0});assert.equal(r.data.email,'artist@example.com');assert.equal(r.data.notes,'Prefers email');
+  const draft=newOverdub();draft.instrumentType='Guitar';draft.name='Song';draft.client=client.name;draft.clientId=client.id;draft.songs[0].name='Song';draft.stages[0].deadline='2026-11-14T18:00:00.000Z';
   r=await call('projects','save',{project:draft,revision:0},'owner-b');assert.equal(r.status,400);
   r=await call('projects','save',{project:draft,revision:0});assert.equal(r.status,200);let project=r.data;assert.equal(project.stages[0].deadline,draft.stages[0].deadline);
   assert.equal(tables.studio_budgets.length,1);

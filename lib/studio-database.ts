@@ -130,9 +130,19 @@ export async function operate(claims:StudioRequest,secret:string,url:string,seed
       return reply({error:'Invalid folder operation'},400);
     }
     if(resource==='clients'){
-      if(claims.action!=='save'||claims.revision!==0)return reply({error:'Only new-client creation is supported'},400);
-      const parsed=ClientSchema.safeParse(claims.project);if(!parsed.success)return reply({error:'Enter a valid client name'},400);
-      return reply(await ensureClient(parsed.data.name));
+      if(claims.action!=='save'||!Number.isInteger(claims.revision)||claims.revision!<0)return reply({error:'Invalid client operation'},400);
+      const parsed=ClientSchema.safeParse(claims.project);if(!parsed.success)return reply({error:parsed.error.issues[0].message},400);
+      if(claims.revision===0)return reply(await ensureClient(parsed.data.name));
+      const q=base();q.set('id','eq.'+parsed.data.id);q.set('revision','eq.'+claims.revision);
+      const rows=await getRows(table,q);
+      if(!rows.length)return reply({error:'Client changed in another tab. Reload clients before saving again.'},409);
+      const previous=rows[0].data;
+      if(parsed.data.name!==previous.name)return reply({error:'Client profiles keep the saved client name.'},400);
+      const data={...previous,...parsed.data};
+      const saved=await fetch(root+table+'?'+q,{method:'PATCH',headers,body:JSON.stringify({data,revision:claims.revision!+1})});
+      if(!saved.ok)throw new Error('Client save failed');
+      const updated=await saved.json() as any[];
+      return updated.length?reply({...data,revision:claims.revision!+1}):reply({error:'Client changed in another tab. Reload clients before saving again.'},409);
     }
     if(claims.action==='save'||claims.action==='import'){
       const parsed=(resource==='leads'?LeadSchema:ProjectSchema).safeParse(claims.project);if(!parsed.success)return reply({error:parsed.error.issues[0].message},400);

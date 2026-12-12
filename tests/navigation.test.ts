@@ -68,3 +68,10 @@ test('startup opens Queue while Home and legacy project deep links remain availa
  const controller=connectWorkspaceHistory(host,r=>current=r);assert.equal(current.view,'Work queue');assert.equal(host.location.hash,'#/queue');
  controller.navigate({view:'Projects',selected:null});assert.equal(host.location.hash,'#/home');assert.equal(current.view,'Projects');host.history.go(-1);assert.equal(current.view,'Work queue');host.history.go(1);assert.equal(current.view,'Projects');assert.equal(stack.length,2);controller.dispose();
 });
+
+test('client profile deep links and legacy Leads links resolve to Clients',()=>{
+ const route={view:'Leads' as const,selected:'client/with spaces'};
+ assert.equal(routeHash(route),'#/clients/client%2Fwith%20spaces');
+ assert.deepEqual(readRoute(routeHash(route)),route);
+ assert.deepEqual(readRoute('#/leads'),{view:'Leads',selected:null});
+});
