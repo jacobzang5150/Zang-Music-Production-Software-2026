@@ -139,6 +139,9 @@ const history: Release[] = [
   {id: '2026-12-12-completed-start-date', notes: [
     ['Projects', 'start-date', 'Set a start date beside Deadline when creating or editing a project or overdub. New projects default to today. Completed cards now show the date you chose, even if you entered the project later.'],
   ]},
+  {id: '2026-12-12-client-projects', notes: [
+    ['Clients', 'projects', 'Open a client profile to see all their projects and overdubs below their contact details. Select a project to open it.'],
+  ]},
 ];
 
 export const currentReleaseId = history[history.length - 1].id;

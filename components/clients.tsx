@@ -1,10 +1,12 @@
 'use client';
+import {clientProjects,isSettled,type Project} from '@/lib/projects';
 import {writes} from '@/lib/background';
 import {useRef,useEffect,useState} from 'react';
 import {ArrowLeft,ChevronRight,Plus,Search,Users,Trash2} from 'lucide-react';
 import {ClientSchema,type Client} from '@/lib/clients';
 
-export default function Clients({selected,onOpen,onBack,onDirtyChange}:{
+export default function Clients({selected,onOpen,onBack,onDirtyChange,projects,projectsLoaded,projectError,onProject}:{
+ projects:Project[];projectsLoaded:boolean;projectError:boolean;onProject:(id:string)=>void;
  selected:string|null;onOpen:(id:string)=>void;onBack:(removed?:boolean)=>void;onDirtyChange:(dirty:boolean)=>void;
 }){
  const [clients,setClients]=useState<Client[]>([]),[loaded,setLoaded]=useState(false);
@@ -45,6 +47,7 @@ export default function Clients({selected,onOpen,onBack,onDirtyChange}:{
    if(!response.ok)throw Error((await response.json() as {error?:string}).error||'Could not delete client.');
   });
  }
+ const related=current?clientProjects(projects,current,clients):[];
  const shown=clients.filter(client=>client.name.toLocaleLowerCase().includes(search.toLocaleLowerCase()))
   .sort((a,b)=>a.name.localeCompare(b.name,undefined,{sensitivity:'base'})||a.id.localeCompare(b.id));
  const field=(key:'phone'|'email'|'company'|'website',label:string,type='text')=><label>{label}<input type={type} maxLength={key==='email'?254:key==='website'?2048:key==='phone'?80:160} value={draft?.[key]||''} onChange={event=>{setNotice('');setDraft({...draft!,[key]:event.target.value})}}/></label>;
@@ -55,7 +58,18 @@ export default function Clients({selected,onOpen,onBack,onDirtyChange}:{
  <div className="client-profile-grid">{field('phone','Phone number','tel')}{field('email','Email address','email')}{field('company','Company / organization')}{field('website','Website','url')}
  <label className="client-profile-wide">Address<textarea rows={3} maxLength={2000} value={draft.address||''} onChange={event=>setDraft({...draft,address:event.target.value})}/></label>
  <label className="client-profile-wide">Notes<textarea rows={6} maxLength={10000} value={draft.notes||''} onChange={event=>setDraft({...draft,notes:event.target.value})}/></label></div>
- <div className="client-profile-actions"><button className="primary" disabled={!dirty}>{'Save client profile'}</button><span role="status">{notice}</span><button type="button" className="client-delete secondary" aria-label="Delete client" title="Delete client" onClick={()=>void remove()}><Trash2 size={19}/></button></div></form>}</>:
+ <div className="client-profile-actions"><button className="primary" disabled={!dirty}>{'Save client profile'}</button><span role="status">{notice}</span><button type="button" className="client-delete secondary" aria-label="Delete client" title="Delete client" onClick={()=>void remove()}><Trash2 size={19}/></button></div></form>}
+ {loaded&&current&&<section aria-labelledby="client-projects" style={{marginTop:28}}>
+  <div className="section-title"><h3 id="client-projects">Projects</h3>{projectsLoaded&&!projectError&&<span>{related.length}</span>}</div>
+  {!projectsLoaded?<p>Loading projects…</p>:!related.length?<p>{projectError?'Could not load projects.':'No projects yet.'}</p>:
+   <div className="leads-list clients-list">{related.map(project=>
+    <button key={project.id} type="button" className="lead-row" onClick={()=>onProject(project.id)}>
+     <strong>{project.name}<small style={{display:'block',color:'var(--muted)',marginTop:4}}>{project.type}</small></strong>
+     <small>{isSettled(project)?'Completed':project.deliveredAt?'Delivered':project.onHold?'On hold':'Ongoing'}</small>
+     <ChevronRight size={18} aria-hidden="true"/>
+    </button>
+   )}</div>}
+ </section>}</>:
  <><div className="title-row"><h1>Clients</h1><button type="button" className="primary" onClick={()=>{setAdding(true);setError('')}}><Plus size={18}/> New client</button></div>
  {adding&&<form className="lead-add" onSubmit={event=>{event.preventDefault();void save({id:crypto.randomUUID(),name,revision:0})}}><label>Client name<input autoFocus required maxLength={120} value={name} onChange={event=>setName(event.target.value)}/></label><button className="primary">{'Add client'}</button><button type="button" className="secondary" onClick={()=>{setAdding(false);setName('')}}>Cancel</button></form>}
  <div className="list-top"><span>{clients.length} {clients.length===1?'client':'clients'}</span><div className="search"><Search size={16}/><input aria-label="Search clients" placeholder="Search clients…" value={search} onChange={event=>setSearch(event.target.value)}/></div></div>

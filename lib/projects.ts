@@ -131,3 +131,12 @@ export function mergeDriveName(project:Project,sync:{expectedName:string;expecte
 export function driveClientPendingAfterSave(previous:Project|undefined,next:Project){
  return previous&&(previous.client!==next.client||previous.clientId!==next.clientId)?true:(next.driveClientPending??previous?.driveClientPending);
 }
+
+export function clientProjects(projects:Project[],client:{id:string;name:string},clients:{name:string}[]){
+ const normalize=(name:string)=>name.trim().toLowerCase();
+ const name=normalize(client.name);
+ // Older records may have only a name. Never override a saved link.
+ const unique=clients.filter(c=>normalize(c.name)===name).length===1;
+ return projects.filter(p=>p.clientId?p.clientId===client.id:unique&&normalize(p.client)===name)
+  .sort((a,b)=>Number(isSettled(a))-Number(isSettled(b))||a.name.localeCompare(b.name,undefined,{numeric:true,sensitivity:'base'}));
+}
