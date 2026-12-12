@@ -112,6 +112,9 @@ const history: Release[] = [
   {id: '2026-12-11-delete-client-contact', notes: [
     ['Clients', 'delete', 'Delete a client’s contact details from the trash icon at the bottom right of their profile.'],
   ]},
+  {id: '2026-12-12-drive-folder-drop', notes: [
+    ['Google Drive', 'folder-upload', 'Drop entire folders into Google Drive to upload their files and preserve nested and empty folders.'],
+  ]},
 ];
 
 export const currentReleaseId = history[history.length - 1].id;

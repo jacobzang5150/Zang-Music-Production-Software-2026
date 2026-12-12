@@ -58,12 +58,14 @@ export class DriveApi{
   await this.request('files/'+encodeURIComponent(folder.id)+'/permissions?supportsAllDrives=true&fields=id',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({type:'anyone',role:'reader',allowFileDiscovery:false})});
   return true;
  }
- async reserveFolderId(){const result=await (await this.request('files/generateIds?count=1&space=drive&type=files')).json() as {ids:string[]};if(!result.ids?.[0])throw new DriveError('Could not reserve a new folder. Please retry.');return result.ids[0]}
- async createFolder(parent:DriveFile,name:string,id:string){
-  const trimmed=name.trim();if(!trimmed||trimmed.length>255)throw new DriveError('Enter a folder name between 1 and 255 characters.');
+ async reserveFolderId(signal?:AbortSignal){const result=await (await this.request('files/generateIds?count=1&space=drive&type=files',{signal})).json() as {ids:string[]};if(!result.ids?.[0])throw new DriveError('Could not reserve a new folder. Please retry.');return result.ids[0]}
+ async createFolder(parent:DriveFile,name:string,id:string,options?:{signal?:AbortSignal;preserveName?:boolean}){
+  const signal=options?.signal;
+  const folderName=options?.preserveName?name:name.trim();
+  if(!folderName||folderName.length>255)throw new DriveError('Enter a folder name between 1 and 255 characters.');
   if(parent.mimeType!==DRIVE_FOLDER||parent.capabilities?.canAddChildren!==true)throw new DriveError('You cannot create folders here.');
-  try{return await (await this.request('files?supportsAllDrives=true&fields='+encodeURIComponent(DRIVE_FIELDS),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({id,name:trimmed,mimeType:DRIVE_FOLDER,parents:[parent.id]})})).json() as DriveFile}
-  catch(e){if(e instanceof DriveError&&e.status===409)return this.get(id);throw e}
+  try{return await (await this.request('files?supportsAllDrives=true&fields='+encodeURIComponent(DRIVE_FIELDS),{method:'POST',headers:{'Content-Type':'application/json'},signal,body:JSON.stringify({id,name:folderName,mimeType:DRIVE_FOLDER,parents:[parent.id]})})).json() as DriveFile}
+  catch(e){if(e instanceof DriveError&&e.status===409)return this.get(id,signal);throw e}
  }
  /** Deletion is recoverable: move files or folders to Google Drive Trash. */
  async trash(file:DriveFile){

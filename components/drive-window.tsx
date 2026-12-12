@@ -9,6 +9,7 @@ import {prepareDrive,connectDrive,currentDriveToken,forgetDriveToken,disconnectD
 
 import {connectDriveHistory} from '@/lib/drive-history';
 import {backgroundDriveUploads,observeDriveUploads,addDriveUploads} from '@/lib/drive-upload-queue';
+import {folderDropJobs} from '@/lib/drive-folder-drop';
 import {uploadBatchPercent} from '@/lib/drive-upload-progress';
 
 import {listClientFolders} from '@/lib/drive-folders';
@@ -83,7 +84,7 @@ export default function DriveWindow({url,onClose,onLinkChange,managed=false,clie
     operationRef.current=state.active;
     setOperation(state.active?'Uploading '+state.name:'');setPercent(state.percent);
     setUploadBatch(state.active?{total:state.total,completed:state.completed,replacing:false}:null);
-    if(!state.active&&state.total>0)setNotice(`${state.completed-state.failed} files uploaded${state.failed?`; ${state.failed} failed`:''}.`);
+    if(!state.active&&state.total>0)setNotice(`${state.completed-state.failed} items uploaded${state.failed?`; ${state.failed} failed`:''}.`);
    },failed:failure,finished:job=>{
     if(!alive.current)return;const current=view.current;
     if(current.folder?.id===job.destination.id&&!current.media)void listFolder(current.folder,current.trail);
@@ -220,8 +221,27 @@ export default function DriveWindow({url,onClose,onLinkChange,managed=false,clie
   if(!target||!acceptsDrop(target))return;
   if(file){if(operationRef.current)return;if(target.id!==folder?.id)void moveFile(file,target);return}
   if(!e.dataTransfer.types.includes('Files'))return;
-  const items=Array.from(e.dataTransfer.items);if(items.some(item=>item.webkitGetAsEntry?.()?.isDirectory)){setError('Drop files rather than folders.');return}
-  void transfer(Array.from(e.dataTransfer.files),undefined,target);
+  const entries:FileSystemEntry[]=[],looseFiles:File[]=[];
+  for(const item of Array.from(e.dataTransfer.items)){
+   if(item.kind!=='file')continue;
+   const entry=item.webkitGetAsEntry?.();
+   if(entry)entries.push(entry);
+   else{const file=item.getAsFile();if(file)looseFiles.push(file)}
+  }
+  if(!entries.some(entry=>entry.isDirectory)){
+   void transfer(Array.from(e.dataTransfer.files),undefined,target);
+   return;
+  }
+  const client=api.current;
+  if(!client)return;
+  setError('');setNotice('');
+  const dropToken=token;
+  void folderDropJobs(client,target,entries,looseFiles).then(jobs=>{
+   if(currentDriveToken()===dropToken)addDriveUploads(jobs);
+   else if(alive.current)setError('Google Drive connection changed. Drop the folder again to upload it.');
+  }).catch(error=>{
+   if(alive.current)failure(new Error('Could not read dropped folder: '+(error as Error).message));
+  });
  }
  function folderDragOver(e:React.DragEvent,target:DriveFile){
   if(!draggedFile.current&&!e.dataTransfer.types.includes('Files'))return;
@@ -240,7 +260,7 @@ export default function DriveWindow({url,onClose,onLinkChange,managed=false,clie
    {mediaLoading?<div className="drive-empty">Loading file…</div>:media.url?<div className="drive-audio"><Music2 size={56}/><audio key={media.url} controls preload="metadata" src={media.url} onError={()=>setError('Your browser cannot play this audio format. Open it in Google Drive or download the file.')} aria-label={'Play '+media.file.name}/><a className="secondary" href={media.url} download={media.file.name}><Download size={16}/> Download</a></div>:media.text!==undefined?<div className="drive-text-editor"><textarea aria-label={'Edit '+media.file.name} value={textDraft} readOnly={!media.file.capabilities?.canEdit} disabled={!!operation} onChange={e=>setTextDraft(e.target.value)}/><button className="primary" disabled={busy||!mediaDirty||!media.file.capabilities?.canEdit} onClick={saveText}>Save file changes</button></div>:<><iframe title={'Preview '+media.file.name} src={'https://drive.google.com/file/d/'+encodeURIComponent(media.file.id)+'/preview'+(media.file.resourceKey?'?resourcekey='+encodeURIComponent(media.file.resourceKey):'')} allow="autoplay; fullscreen" referrerPolicy="strict-origin-when-cross-origin"/><p className="drive-preview-hint">If Google cannot preview this file, use Open in Google. Google Docs and Sheets use Google’s own editors.</p></>}
    {!media.file.mimeType.startsWith('application/vnd.google-apps.')&&media.file.capabilities?.canEdit&&<div className="drive-replace"><button className="secondary" disabled={busy} onClick={()=>replaceInput.current?.click()}>Replace file contents</button><input ref={replaceInput} type="file" hidden onChange={e=>{const file=e.target.files?.[0];e.target.value='';if(file)setReplacement({target:media.file,file})}}/>{replacement&&<div><p>Replace the contents of <strong>{replacement.target.name}</strong> with <strong>{replacement.file.name}</strong>?</p><button className="secondary" disabled={busy} onClick={()=>setReplacement(null)}>Cancel</button><button className="primary" disabled={busy} onClick={()=>transfer([replacement.file],replacement.target)}>Replace contents</button></div>}</div>}
   </div>:<div className="drive-file-browser"><input className="drive-search" type="search" aria-label="Filter files in this folder" placeholder="Filter this folder…" value={query} onChange={e=>setQuery(e.target.value)}/><div className="drive-file-list" aria-busy={loading}>{loading&&!files.length?<div className="drive-empty">Loading your files…</div>:!shown.length?<div className="drive-empty"><FolderOpen size={38}/><p>{query?'No matching files.':folder?.id===directoryRoot.id?'No client folders yet.':folder?'This folder is empty. Drop files here to upload.':managed?'Your project folders will appear here after automatic setup.':'Choose a project folder to get started.'}</p></div>:shown.map(file=><div className={'drive-file-row'+(dropFolder===file.id?' is-drop-target':'')+(dragFile===file.id?' is-file-dragging':'')} key={file.id} draggable={!busy&&!!folder&&file.mimeType!==DRIVE_FOLDER&&file.capabilities?.canMoveItemWithinDrive===true} onDragStart={e=>startFileDrag(e,file)} onDragEnd={clearDrag} onDragOver={file.mimeType===DRIVE_FOLDER?e=>folderDragOver(e,file):undefined} onDrop={file.mimeType===DRIVE_FOLDER?e=>drop(e,file):undefined} onDragLeave={e=>{if(!e.currentTarget.contains(e.relatedTarget as Node|null))setDropFolder(current=>current===file.id?null:current)}}><button className="drive-file-open" disabled={navigationBusy} onClick={()=>{if(!draggedFile.current)void openFile(file)}}>{file.mimeType===DRIVE_FOLDER?<Folder size={22}/>:isAudio(file)?<Music2 size={22}/>:<FileText size={22}/>}<span><strong>{file.name}</strong><small>{file.mimeType===DRIVE_FOLDER?'Folder':readableSize(file.size)||'Google file'}</small></span></button><button type="button" className="drive-icon-action" aria-label={'Copy link to '+file.name} title={file.mimeType===DRIVE_FOLDER?'Copy folder link':'Copy file link'} onClick={()=>copyItemLink(file)}><Copy size={15}/></button><span className="drive-file-date">{file.modifiedTime?new Date(file.modifiedTime).toLocaleDateString():''}</span><button className="drive-icon-action" disabled={busy||!file.capabilities?.canEdit} aria-label={'Rename '+file.name} onClick={()=>{setRename(file);setName(file.name)}}><Pencil size={15}/></button><button type="button" className="drive-icon-action" disabled={busy||!file.capabilities?.canTrash} aria-label={'Delete '+file.name} title={file.mimeType===DRIVE_FOLDER?'Move folder to Trash':'Delete file (move to Trash)'} onClick={()=>void trashFile(file)}><Trash2 size={15}/></button></div>)}</div>{nextPage&&folder&&<button className="secondary drive-load-more" disabled={navigationBusy||loading} onClick={()=>listFolder(folder,trail,nextPage)}>Load more files</button>}</div>}
-  <div className="drive-window-footer"><span>{folder?.capabilities?.canAddChildren?'Drop uploads onto a folder, or drag a file into a subfolder.':''}</span>{token&&<DriveStorage token={token}/>}</div>
+  <div className="drive-window-footer"><span>{folder?.capabilities?.canAddChildren?'Drop files or folders here to upload.':''}</span>{token&&<DriveStorage token={token}/>}</div>
   </>}
   {(dragging||dragFile)&&<div className="drive-drop-hint" role="status">{dropFolder?`${dragFile?'Move':'Upload'} to ${files.find(file=>file.id===dropFolder)?.name}`:dragFile?'Drop onto a subfolder to move':folder&&acceptsDrop(folder)?'Drop here to upload, or onto a folder':'Drop onto a writable folder'}</div>}
 
