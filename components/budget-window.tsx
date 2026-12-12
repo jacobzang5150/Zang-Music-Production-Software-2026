@@ -1,4 +1,5 @@
 'use client';
+import {writes} from '@/lib/background';
 import {useEffect,useRef,useState,useCallback,type PointerEvent as ReactPointerEvent} from 'react';
 import BudgetPresets from './budget-presets';
 import {Files,Download,Upload,X,RotateCcw,Plus,Trash2,ChevronRight,MoreHorizontal,GripVertical,Link2,Unlink,CalendarDays} from 'lucide-react';
@@ -91,6 +92,7 @@ export default function BudgetWindow({project,importFile,onClose}:{project:{id:s
  const load=useCallback(async()=>{
   setError('');setStatus('Opening budget…');
   try{
+   await writes.wait('project:'+project.id,'budget','invoice:'+project.id);
    const r=await fetch('/api/budget?id='+encodeURIComponent(project.id));const data=await r.json() as SavedBudget&{error?:string};if(!r.ok)throw new Error(data.error||'Could not open the budget.');
    if(!mounted.current)return;acceptBudget(data);
    
@@ -118,7 +120,14 @@ export default function BudgetWindow({project,importFile,onClose}:{project:{id:s
   return()=>{active=false;clearInterval(interval);window.removeEventListener('focus',refresh);document.removeEventListener('visibilitychange',refresh)};
  },[project.id,working,acceptBudget]);
 
- async function close(){if(working)return;drag.cancel();setWorking(true);try{if(await flush()){dialog.current?.close();onClose()}}finally{if(mounted.current)setWorking(false)}}
+ function close(){
+  if(working)return;
+  drag.cancel();
+  if(pending.current||saving.current)writes.enqueue('budget',async()=>{
+   if(!await flush())throw Error('Could not save the budget for '+project.name+'.');
+  });
+  dialog.current?.close();onClose();
+ }
  async function download(){if(!modelRef.current)return;setError('');try{const heading=budgetHeading(project,record.current);const {exportBudgetExcel}=await import('@/lib/budget-excel');const blob=await exportBudgetExcel(modelRef.current,heading),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=`${heading.client} - ${heading.name} - Budget.xlsx`.replace(/[\\/:*?"<>|]/g,'-');a.click();setTimeout(()=>URL.revokeObjectURL(url),1000)}catch{setError('Could not export this budget. Please retry.')}}
  function updateRow(sectionId:string,rowId:string,patch:Partial<BudgetLine>){if(!model)return;changed({...model,sections:model.sections.map(section=>section.id!==sectionId?section:{...section,rows:section.rows.map(row=>{if(row.id!==rowId)return row;const next={...row,...patch};if(next.unit==='tuning'&&!isPianoTuning(next.name))next.unit='hour';return next})})},sectionId+':'+rowId+':'+Object.keys(patch).join(','))}
  function renameCategory(sectionId:string,categoryId:string,name:string){
@@ -183,4 +192,3 @@ export default function BudgetWindow({project,importFile,onClose}:{project:{id:s
   </>}</div>
  </div>{dateSession&&model?.sessions.find(session=>session.id===dateSession)&&<SessionDatePicker value={model.sessions.find(session=>session.id===dateSession)!.date} onClose={()=>setDateSession(null)} onSelect={value=>{changed({...model,sessions:model.sessions.map(session=>session.id===dateSession?{...session,date:value}:session)},'session:'+dateSession+':date');setDateSession(null)}}/>}</dialog>;
 }
-

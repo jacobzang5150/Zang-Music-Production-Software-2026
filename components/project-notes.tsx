@@ -9,7 +9,7 @@ export default function ProjectNotes({notes,busy,onDirtyChange,onSave}:{notes:st
  const [draft,setDraft]=useState<string|null>(null);
  const [saving,setSaving]=useState(false);
  const [failed,setFailed]=useState<string|null>(null);
- const [saved,setSaved]=useState(false);
+
  const saveRef=useRef(onSave);
  const inFlight=useRef(false);
  saveRef.current=onSave;
@@ -27,7 +27,7 @@ export default function ProjectNotes({notes,busy,onDirtyChange,onSave}:{notes:st
    inFlight.current=true;setSaving(true);
    try{
     const ok=await saveRef.current(value);
-    if(ok){setDraft(latest=>latest===value?null:latest);setSaved(true);setFailed(null)}
+    if(ok){setDraft(latest=>latest===value?null:latest);setFailed(null)}
     else setFailed(value);
    }catch{setFailed(value)}
    finally{inFlight.current=false;setSaving(false)}
@@ -36,7 +36,7 @@ export default function ProjectNotes({notes,busy,onDirtyChange,onSave}:{notes:st
  },[value,notes,dirty,busy,failed,saving]);
  return <div className="project-notes">
   <div className="notes-heading"><label id="notes-label" htmlFor="project-notes" onClick={()=>setEditing(true)}>Notes</label></div>
-  {editing?<textarea ref={inputRef} id="project-notes" rows={3} maxLength={10000} placeholder="Session ideas, client requests, reminders…" value={value} disabled={busy&&!saving} onFocus={()=>setFailed(null)} onBlur={()=>setEditing(false)} onChange={e=>{const next=e.target.value;setDraft(next);setSaved(false);setFailed(null);onDirtyChange(next!==notes,next)}}/>:<div id="project-notes" className="notes-display" role="textbox" aria-labelledby="notes-label" aria-multiline="true" aria-readonly="true" tabIndex={0} onClick={e=>{if(!(e.target as HTMLElement).closest('a'))setEditing(true)}} onKeyDown={e=>{if(e.target===e.currentTarget&&(e.key==='Enter'||e.key===' ')){e.preventDefault();setEditing(true)}}}>{value?noteLinks(value).map((part,i)=>part.href?<a key={i} href={part.href} target="_blank" rel="noopener noreferrer" onClick={e=>e.stopPropagation()}>{part.text}</a>:part.text):<span className="notes-placeholder">Session ideas, client requests, reminders…</span>}</div>}
-  <div className="notes-actions"><span role="status">{saving?'Saving…':failed===value?'Could not save. Your notes are still here. Edit or focus this box to retry.':dirty?'Waiting to save…':saved?'Saved':''}</span></div>
+  {editing?<textarea ref={inputRef} id="project-notes" rows={3} maxLength={10000} placeholder="Session ideas, client requests, reminders…" value={value} disabled={busy&&!saving} onFocus={()=>setFailed(null)} onBlur={()=>setEditing(false)} onChange={e=>{const next=e.target.value;setDraft(next);setFailed(null);onDirtyChange(next!==notes,next)}}/>:<div id="project-notes" className="notes-display" role="textbox" aria-labelledby="notes-label" aria-multiline="true" aria-readonly="true" tabIndex={0} onClick={e=>{if(!(e.target as HTMLElement).closest('a'))setEditing(true)}} onKeyDown={e=>{if(e.target===e.currentTarget&&(e.key==='Enter'||e.key===' ')){e.preventDefault();setEditing(true)}}}>{value?noteLinks(value).map((part,i)=>part.href?<a key={i} href={part.href} target="_blank" rel="noopener noreferrer" onClick={e=>e.stopPropagation()}>{part.text}</a>:part.text):<span className="notes-placeholder">Session ideas, client requests, reminders…</span>}</div>}
+  <div className="notes-actions"><span role="status">{failed===value?'Could not save. Your notes are still here. Edit or focus this box to retry.':''}</span></div>
  </div>;
 }

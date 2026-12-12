@@ -1,4 +1,5 @@
 'use client';
+import {writes} from '@/lib/background';
 import {useEffect, useRef, useState} from 'react';
 import {applyProjectTemplate, templateFromProject, type SavedProjectTemplate} from '@/lib/project-templates';
 import {connectProjectTemplateHistory} from '@/lib/project-template-history';
@@ -28,6 +29,7 @@ export function useProjectTemplates(draft: Draft | null, edit: (project: Draft |
   async function load() {
     setBusy(true);status('');
     try {
+      await writes.wait('template');
       const response = await fetch('/api/project-templates', {cache: 'no-store'});
       if (!response.ok) throw Error('Could not load templates. Open Templates to retry.');
       setItems(((await response.json()) as {items: Item[]}).items);setLoaded(true);
@@ -46,45 +48,40 @@ export function useProjectTemplates(draft: Draft | null, edit: (project: Draft |
     const item = items.find(item => item.kind === kind && item.name === value);
     edit(item ? applyProjectTemplate(item.model) : kind === 'overdub' ? newOverdub() : newProject());
   }
-  async function save(copy = false) {
-    if (!draft || busy) return;
-    setBusy(true);status('');
-    try {
-      const model = templateFromProject(draft), title = copy ? name.trim() : selection;
-      if (!title) throw Error('Enter a template name.');
-      const response = await fetch('/api/project-templates', {method: copy ? 'PUT' : 'PATCH', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({kind, name: title, model})});
-      const result = await response.json() as {error?: string};
-      if (!response.ok) throw Error(result.error || 'Could not save template.');
-      setItems(old => [...old.filter(item => item.kind !== kind || item.name !== title), {kind, name: title, model}].sort((a, b) => a.name.localeCompare(b.name)));
-      select(title);setName('');setNaming(null);status('Template saved.');
-    } catch (error) {status((error as Error).message)} finally {setBusy(false)}
+  function persist(method:string,body:object){
+    writes.enqueue('template',async()=>{
+      const response=await fetch('/api/project-templates',{method,headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
+      if(!response.ok)throw Error((await response.json() as {error?:string}).error||'Could not update template.');
+    });
+  }
+  async function save(copy=false){
+    if(!draft||busy)return;
+    const title=copy?name.trim():selection;
+    if(!title)return status('Enter a template name.');
+    if(copy&&items.some(t=>t.kind===kind&&t.name===title))return status('Choose a different template name.');
+    try{
+      const model=templateFromProject(draft);
+      persist(copy?'PUT':'PATCH',{kind,name:title,model});
+      setItems(old=>[...old.filter(t=>t.kind!==kind||t.name!==title),{kind,name:title,model}].sort((a,b)=>a.name.localeCompare(b.name)));
+      select(title);setName('');setNaming(null);status('');
+    }catch(e){status((e as Error).message)}
   }
   function beginRename() {setName(selection);setNaming('rename');status('')}
   function beginCopy() {setName('');setNaming('copy');status('')}
   function cancelNaming() {setName('');setNaming(null);status('')}
-  async function rename() {
-    if (!selection || busy) return;
-    const title = name.trim();
-    if (!title) {status('Enter a template name.');return}
-    setBusy(true);status('');
-    try {
-      const response = await fetch('/api/project-templates', {method: 'PATCH', headers: {'Content-Type': 'application/json'},
-        body: JSON.stringify({kind, name: selection, newName: title})});
-      const result = await response.json() as {error?: string};
-      if (!response.ok) throw Error(result.error || 'Could not rename template.');
-      setItems(old => old.map(item => item.kind === kind && item.name === selection ? {...item, name: title} : item).sort((a,b) => a.name.localeCompare(b.name)));
-      select(title);setName('');setNaming(null);status('Template renamed.');
-    } catch (error) {status((error as Error).message)} finally {setBusy(false)}
+  async function rename(){
+    const title=name.trim();
+    if(!selection||busy||!title)return;
+    if(title===selection)return cancelNaming();
+    if(items.some(t=>t.kind===kind&&t.name===title))return status('Choose a different template name.');
+    persist('PATCH',{kind,name:selection,newName:title});
+    setItems(old=>old.map(t=>t.kind===kind&&t.name===selection?{...t,name:title}:t).sort((a,b)=>a.name.localeCompare(b.name)));
+    select(title);cancelNaming();
   }
-  async function remove() {
-    if (!selection || !confirm('Delete this template?')) return;
-    setBusy(true);status('');
-    try {
-      const response = await fetch('/api/project-templates', {method: 'DELETE', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({kind, name: selection})});
-      if (!response.ok) throw Error('Could not delete template.');
-      setItems(old => old.filter(item => item.kind !== kind || item.name !== selection));
-      select('');setNaming(null);setName('');status('Template deleted.');
-    } catch (error) {status((error as Error).message)} finally {setBusy(false)}
+  async function remove(){
+    if(!selection||!confirm('Delete this template?'))return;
+    persist('DELETE',{kind,name:selection});
+    setItems(old=>old.filter(t=>t.kind!==kind||t.name!==selection));select('');cancelNaming();
   }
   function apply() {
     if (!draft) return;

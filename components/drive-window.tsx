@@ -1,4 +1,5 @@
 'use client';
+import {writes} from '@/lib/background';
 import DriveStorage from './drive-storage';
 import {useStudio} from './record-room';
 import {useEffect,useRef,useState} from 'react';
@@ -178,22 +179,44 @@ export default function DriveWindow({url,onClose,onLinkChange,managed=false,clie
  }
  async function saveNewFolder(e:React.FormEvent){
   e.preventDefault();if(!api.current||!folder||operationRef.current||!folderName.trim())return;
-  operationRef.current=true;setOperation('Creating folder…');setError('');
-  try{
-   if(!newFolderId.current)newFolderId.current=await api.current.reserveFolderId();
-   const created=await api.current.createFolder(folder,folderName,newFolderId.current);
-   if(settings.publicFolders)await api.current.shareFolderByLink(driveFileUrl(created));
-   if(alive.current){setCreatingFolder(false);newFolderId.current=null;setFolderName('');await listFolder(folder,trail);setNotice('Folder created. Anyone with the link can view it.')}
-  }catch(e){failure(e)}finally{operationRef.current=false;if(alive.current)setOperation('')}
+  const client=api.current;
+  let id=newFolderId.current;
+  let created:DriveFile|undefined;
+  newFolderId.current=null;setCreatingFolder(false);setFolderName('');setError('');
+  writes.enqueue('Drive folder:'+folder.id,async()=>{
+   id??=await client.reserveFolderId();
+   created??=await client.createFolder(folder,folderName,id);
+   if(settings.publicFolders)await client.shareFolderByLink(driveFileUrl(created));
+   const item=created;
+   if(alive.current&&view.current.folder?.id===folder.id)setFiles(old=>old.some(f=>f.id===item.id)?old:[item,...old]);
+  });
  }
  async function trashFile(file:DriveFile){
   const isFolder=file.mimeType===DRIVE_FOLDER;
   if(busy||operationRef.current||!api.current||!confirm(isFolder?`Move “${file.name}” and its contents to Google Drive Trash? Record Room will not recreate it.`:`Move “${file.name}” to Google Drive Trash?`))return;
-  operationRef.current=true;setOperation(isFolder?'Moving folder to Trash…':'Moving file to Trash…');setError('');
-  try{await api.current.trash(file);if(alive.current){if(view.current.media?.file.id===file.id)clearMedia();setFiles(prev=>prev.filter(f=>f.id!==file.id));setNotice(isFolder?'Folder moved to Trash. Record Room will not recreate it.':'File moved to Trash.')}}catch(e){failure(e)}finally{operationRef.current=false;if(alive.current)setOperation('')}
+  const client=api.current;
+  if(view.current.media?.file.id===file.id)clearMedia();
+  setFiles(old=>old.filter(f=>f.id!==file.id));
+  writes.enqueue('Drive:'+file.id,async()=>{
+   await client.trash(file);
+   if(alive.current)setFiles(old=>old.filter(f=>f.id!==file.id));
+  });
  }
  async function copyItemLink(file:DriveFile){const kind=file.mimeType===DRIVE_FOLDER?'Folder':'File';try{await navigator.clipboard.writeText(driveFileUrl(file));setNotice(kind+' link copied.')}catch{setError('Could not copy the '+kind.toLowerCase()+' link. Please allow clipboard access and try again.')}}
- async function saveRename(e:React.FormEvent){e.preventDefault();if(!rename||!name.trim()||operationRef.current)return;operationRef.current=true;setOperation('Renaming file…');setError('');try{const updated=await api.current!.rename(rename.id,name.trim());if(alive.current){setFiles(prev=>prev.map(f=>f.id===updated.id?updated:f));if(media?.file.id===updated.id)setMedia({...media,file:updated});setRename(null);setNotice('Name updated.')}}catch(e){failure(e)}finally{operationRef.current=false;if(alive.current)setOperation('')}}
+ function saveRename(e:React.FormEvent){
+  e.preventDefault();
+  if(!rename||!name.trim()||operationRef.current||!api.current)return;
+  const client=api.current,next={...rename,name:name.trim()};
+  setRename(null);setError('');
+  setFiles(old=>old.map(f=>f.id===next.id?next:f));
+  setMedia(old=>old?.file.id===next.id?{...old,file:next}:old);
+  writes.enqueue('Drive:'+next.id,async()=>{
+   const updated=await client.rename(next.id,next.name);
+   if(!alive.current)return;
+   setFiles(old=>old.map(f=>f===next?updated:f));
+   setMedia(old=>old?.file===next?{...old,file:updated}:old);
+  });
+ }
  async function saveText(){
   if(!media||media.text===undefined||!mediaDirty||operationRef.current)return;
   const latest=await api.current!.get(media.file.id).catch(e=>{failure(e);return null});if(!latest)return;
@@ -212,9 +235,14 @@ export default function DriveWindow({url,onClose,onLinkChange,managed=false,clie
  }
  async function moveFile(file:DriveFile,target:DriveFile){
   if(!api.current||!folder||operationRef.current||!acceptsDrop(target))return;
-  operationRef.current=true;setOperation('Moving '+file.name+'…');setError('');setNotice('');
-  const controller=new AbortController();writeController.current=controller;
-  try{await api.current.moveToSubfolder(file,folder,target,controller.signal);if(alive.current){setFiles(prev=>prev.filter(item=>item.id!==file.id));setNotice(file.name+' moved to '+target.name+'.')}}catch(e){failure(e)}finally{operationRef.current=false;if(alive.current)setOperation('')}
+  const client=api.current;
+  setFiles(old=>old.filter(item=>item.id!==file.id));
+  writes.enqueue('Drive:'+file.id,async()=>{
+   await client.moveToSubfolder(file,folder,target);
+   if(!alive.current)return;
+   if(view.current.folder?.id===folder.id)setFiles(old=>old.filter(item=>item.id!==file.id));
+   if(view.current.folder?.id===target.id)setFiles(old=>old.some(item=>item.id===file.id)?old:[...old,file]);
+  });
  }
  function drop(e:React.DragEvent,target=folder){
   e.preventDefault();e.stopPropagation();const file=draggedFile.current;clearDrag();

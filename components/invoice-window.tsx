@@ -1,4 +1,5 @@
 'use client';
+import {writes} from '@/lib/background';
 import {useEffect,useLayoutEffect,useRef,useState} from 'react';
 import {X,Download,ReceiptText,Plus,Trash2} from 'lucide-react';
 import {useStudio} from './record-room';
@@ -26,7 +27,7 @@ export default function InvoiceWindow({project,onClose}:{project:Project;onClose
   if(loadPromise.current)return loadPromise.current;loading.current=true;if(!quiet)setWorking(true);setError('');
   const version=editVersion.current;
   const task=(async()=>{
-   try{const response=await fetch('/api/invoice',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({id:project.id})});const result=await response.json() as InvoiceResponse&{error?:string};if(!response.ok)throw new Error(result.error);if(alive.current){if(editVersion.current===version)accept(result);else{baseline.current=JSON.stringify(result.invoice);const next={...result,invoice:rebaseInvoiceEdits(current.current!.invoice,result.invoice)};current.current=next;setData(next)}}return true}
+   try{await writes.wait('project:'+project.id,'budget','invoice:'+project.id);const response=await fetch('/api/invoice',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({id:project.id})});const result=await response.json() as InvoiceResponse&{error?:string};if(!response.ok)throw new Error(result.error);if(alive.current){if(editVersion.current===version)accept(result);else{baseline.current=JSON.stringify(result.invoice);const next={...result,invoice:rebaseInvoiceEdits(current.current!.invoice,result.invoice)};current.current=next;setData(next)}}return true}
    catch(e){if(alive.current){setError((e as Error).message);setStatus('Could not sync invoice')}return false}finally{loading.current=false;if(alive.current)setWorking(false)}
   })();loadPromise.current=task;void task.finally(()=>{loadPromise.current=null});return task;
  }
@@ -41,13 +42,13 @@ export default function InvoiceWindow({project,onClose}:{project:Project;onClose
   const task=(async()=>{
    try{
     if(loadPromise.current&&!await loadPromise.current)throw new Error('Could not sync invoice. Please retry.');
-    while(alive.current&&dirty()){
+    while(dirty()){
      const snapshot=current.current!.invoice,version=editVersion.current;
      if(!snapshot.billTo.trim())throw new Error('Enter a recipient to save this invoice.');
      setStatus('Saving…');setError('');
      const response=await fetch('/api/invoice',{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify({...snapshot,projectId:project.id})});const saved=await response.json() as SavedInvoice&{error?:string};
      if(!response.ok){conflict.current=response.status===409;throw new Error(saved.error||'Could not save invoice.')}
-     if(!alive.current)return null;
+
      baseline.current=JSON.stringify(saved);
      const next={...current.current!,invoice:editVersion.current===version?saved:rebaseInvoiceEdits(current.current!.invoice,saved)};current.current=next;setData(next);
     }
@@ -55,7 +56,14 @@ export default function InvoiceWindow({project,onClose}:{project:Project;onClose
    }catch(e){if(alive.current){setError((e as Error).message);setStatus('Not saved')}return null}
   })();savePromise.current=task;void task.finally(()=>{savePromise.current=null});return task;
  }
- async function close(){if(exporting)return;const saved=await flush();if(dirty()&&!saved)return;onClose()}
+ function close(){
+  if(exporting)return;
+  if(dirty()&&(!current.current?.invoice.billTo.trim()||conflict.current)){void flush();return}
+  if(dirty()||savePromise.current)writes.enqueue('invoice:'+project.id,async()=>{
+   if(!await flush())throw Error('Could not save the invoice for '+project.name+'.');
+  });
+  onClose();
+ }
  async function download(){exportingRef.current=true;setExporting(true);setError('');try{
   let saved=await flush();if(!saved)return;
   // Sync the latest budget before exporting, preserving all saved selections.

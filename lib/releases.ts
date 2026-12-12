@@ -133,6 +133,9 @@ const history: Release[] = [
   {id: '2026-12-12-substage-partial-completion', notes: [
     ['Completion stages', 'progress', 'Use the three-dot menu to set a deadline or add a substage. A stage with substages gives half its completion weight to the parent checkbox and splits the other half evenly across its substages.'],
   ]},
+  {id: '2026-12-12-background-saves', notes: [
+    ['Workspace', 'background-saves', 'Check off stages, edit projects and keep moving while changes save in the background. You can also close budgets and invoices while edits sync. If a save fails, use Retry to send it again.'],
+  ]},
 ];
 
 export const currentReleaseId = history[history.length - 1].id;

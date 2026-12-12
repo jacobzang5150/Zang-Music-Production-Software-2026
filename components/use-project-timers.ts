@@ -1,5 +1,6 @@
 'use client';
 
+import {writes} from '@/lib/background';
 import {useCallback, useEffect, useRef, useState} from 'react';
 import type {TimerState} from '@/lib/project-timer';
 
@@ -29,6 +30,8 @@ export function useProjectTimers(email: string) {
       timers.set(cmd.id, setTimeout(async () => {
         timers.delete(cmd.id);
         try {
+          await writes.wait('project:'+cmd.id);
+          if(closed||latest.current[cmd.id]?.version!==cmd.version)return;
           const response = await fetch('/api/project-timer', {method: 'PUT',
             headers: {'Content-Type': 'application/json'}, body: JSON.stringify(cmd)});
           if (!response.ok) throw Error();

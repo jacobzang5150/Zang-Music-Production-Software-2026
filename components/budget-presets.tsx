@@ -1,4 +1,5 @@
 'use client';
+import {writes} from '@/lib/background';
 import {useEffect,useState} from 'react';
 import {createBudget} from '@/lib/budget';
 import {readBudgetModel,setBudgetDropdown,newBudgetLine,isPianoTuning,type BudgetLine,type BudgetModel} from '@/lib/budget-model';
@@ -9,10 +10,11 @@ const starter=()=>readBudgetModel(createBudget({id:'preset',name:'Generic',clien
 type Item={name:string;model:BudgetModel};
 export default function BudgetPresets({model,change,open,setOpen}:{model:BudgetModel;change:(m:BudgetModel)=>void;open:boolean;setOpen:(open:boolean)=>void}){
  const [drag,setDrag]=useState<{s:number;r:number}|null>(null);
- const [dirty,setDirty]=useState(true),[items,setItems]=useState<Item[]>([]),[selection,select]=useState('generic'),[name,setName]=useState(''),[draft,edit]=useState(starter),[override,setOverride]=useState<boolean|null>(null),[checkpoint,setCheckpoint]=useState<BudgetModel|null>(null),[copying,setCopying]=useState(false),[defaultName,setDefaultName]=useState(''),[message,msg]=useState(''),[busy,wait]=useState(false),[loaded,setLoaded]=useState(false);
+ const [dirty,setDirty]=useState(true),[items,setItems]=useState<Item[]>([]),[selection,select]=useState('generic'),[name,setName]=useState(''),[draft,edit]=useState(starter),[override,setOverride]=useState<boolean|null>(null),[checkpoint,setCheckpoint]=useState<BudgetModel|null>(null),[copying,setCopying]=useState(false),[defaultName,setDefaultName]=useState(''),[message,msg]=useState(''),[loaded,setLoaded]=useState(false),busy=!loaded;
  const matches=!!checkpoint&&templateSignature(draft)===templateSignature(checkpoint),makeDefault=override??matches;
  useEffect(()=>{let live=true;setLoaded(false);setCopying(false);setName('');select('generic');setOverride(null);edit(starter());setDirty(true);msg('');
   async function load(){
+   await writes.wait('budget templates');
    const r=await fetch('/api/templates',{cache:'no-store'});if(!r.ok)throw Error('Could not load templates.');const data=await r.json() as {items:Item[];seen:boolean;defaultName:string;defaultModel:BudgetModel|null};
    if(!live)return;setItems(data.items);setDefaultName(data.defaultName);setCheckpoint(data.defaultModel);const generic=data.items.find(t=>t.name==='Generic');edit(generic?structuredClone(generic.model):starter());setDirty(!generic);setLoaded(true);
    if(!data.seen){if(!open)setOpen(true);await fetch('/api/templates',{method:'PATCH'})}
@@ -20,14 +22,20 @@ export default function BudgetPresets({model,change,open,setOpen}:{model:BudgetM
  },[open,setOpen]);
  function choose(key:string){select(key);msg('');setCopying(false);setName('');setOverride(null);const saved=items.find(t=>key==='saved:'+t.name||(key==='generic'&&t.name==='Generic'));edit(structuredClone(saved?.model||(key==='current'?preset(model):starter())));setDirty(!saved)}
  async function save(copy:boolean){const title=copy?name.trim():selection==='generic'?'Generic':selection.slice(6);if(!title)return;
-  wait(true);try{const next=preset(draft);const r=await fetch('/api/templates',{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify({name:title,model:next,copy,makeDefault,clear:!copy&&override===false&&matches})});if(!r.ok)throw Error(((await r.json()) as {error:string}).error);setItems(old=>[...old.filter(t=>t.name!==title),{name:title,model:next}].sort((a,b)=>a.name.localeCompare(b.name)));select(title==='Generic'?'generic':'saved:'+title);setDirty(false);setCopying(false);setName('');if(makeDefault){setDefaultName(title);setCheckpoint(next)}else if(!copy&&override===false&&matches&&defaultName===title){setDefaultName('');setCheckpoint(null)}setOverride(null);msg(copy?'Copy saved.':'Template saved.')}catch(e){msg((e as Error).message)}finally{wait(false)}
+  if(copy&&items.some(t=>t.name===title))return msg('Choose a different template name.');
+  try{const next=preset(draft);
+  writes.enqueue('budget templates',async()=>{
+   const r=await fetch('/api/templates',{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify({name:title,model:next,copy,makeDefault,clear:!copy&&override===false&&matches})});
+   if(!r.ok)throw Error(((await r.json()) as {error:string}).error);
+  });
+  setItems(old=>[...old.filter(t=>t.name!==title),{name:title,model:next}].sort((a,b)=>a.name.localeCompare(b.name)));select(title==='Generic'?'generic':'saved:'+title);setDirty(false);setCopying(false);setName('');if(makeDefault){setDefaultName(title);setCheckpoint(next)}else if(!copy&&override===false&&matches&&defaultName===title){setDefaultName('');setCheckpoint(null)}setOverride(null);msg('')}catch(e){msg((e as Error).message)}
  }
  async function action(kind:'default'|'delete',title:string){
   if(busy||(kind==='delete'&&!confirm('Delete “'+title+'”? Existing project budgets will stay unchanged.')))return;
-  wait(true);try{const r=await fetch('/api/templates',{method:kind==='delete'?'DELETE':'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify({name:title})});if(!r.ok)throw Error(((await r.json()) as {error?:string}).error||'Could not update templates.');
+  writes.enqueue('budget templates',async()=>{const r=await fetch('/api/templates',{method:kind==='delete'?'DELETE':'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify({name:title})});if(!r.ok)throw Error(((await r.json()) as {error?:string}).error||'Could not update templates.');
+  });
    if(kind==='delete'){setItems(old=>old.filter(t=>t.name!==title));if(defaultName===title){setDefaultName('');setCheckpoint(null)}if(selection==='saved:'+title)choose('generic');msg('Template deleted.')}
-   else{setDefaultName(title);setCheckpoint(((await r.json()) as {model:BudgetModel}).model);setOverride(null);msg(title?'Default template updated.':'Using the starter budget by default.')}
-  }catch(e){msg((e as Error).message)}finally{wait(false)}
+   else{setDefaultName(title);setCheckpoint(items.find(item=>item.name===title)?.model??null);setOverride(null);msg(title?'Default template updated.':'Using the starter budget by default.')}
  }
  function rows(si:number,fn:(r:BudgetLine[])=>BudgetLine[]){setDirty(true);setOverride(null);edit(d=>({...d,sections:d.sections.map((s,i)=>i===si?{...s,rows:fn(s.rows)}:s)}))}
  if(!open)return null;

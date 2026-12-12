@@ -1,6 +1,8 @@
 'use client';
+import {writes} from '@/lib/background';
 import {createContext,useContext,useEffect,useState,useRef,type FormEvent,type ReactNode} from 'react';
 import InvoiceSettingsEditor from './invoice-settings';
+import {BackgroundStatus} from './background-status';
 import WhatsNew from './whats-new';
 import {invoiceSettingsSchema} from '@/lib/invoice-settings';
 import {X,Pencil} from 'lucide-react';
@@ -34,7 +36,7 @@ export default function RecordRoom({children}:{children:ReactNode}){
  const appearance=step==='setup'||step==='settings'?draft:settings;
  useEffect(()=>{const update=()=>{const el=document.documentElement,hour=new Date().getHours();el.dataset.mode=appearance.mode==='auto'?(hour>=9&&hour<17?'light':'dark'):appearance.mode;el.dataset.palette=appearance.palette;el.dataset.font=appearance.font};update();const timer=setInterval(update,15000);document.addEventListener('visibilitychange',update);return()=>{clearInterval(timer);document.removeEventListener('visibilitychange',update)}},[appearance]);
  async function run(fn:()=>Promise<void>){wait(true);err('');try{await fn()}catch(e){err(/rate|too many|email.*limit/i.test((e as Error).message)?'Email sending is temporarily limited by the email provider. Please wait before requesting another link. Your existing account has not been deleted.':(e as Error).message)}finally{wait(false)}}
- async function logout(){forgetDriveToken();const {error}=await browserAuth().auth.signOut({scope:'local'});if(error)throw error;location.replace('/')}
+ async function logout(){await writes.drain();forgetDriveToken();const {error}=await browserAuth().auth.signOut({scope:'local'});if(error)throw error;location.replace('/')}
  async function submit(e:FormEvent){e.preventDefault();await run(async()=>{const auth=browserAuth().auth;
  if(step==='login'){const r=await auth.signInWithPassword({email,password});if(r.error){if(r.error.code==='email_not_confirmed'){go('verify');return}throw r.error}try{await enter()}catch(e){set('blocked');throw e}}
  if(step==='signup'){const r=await auth.signUp({email,password,options:{emailRedirectTo:location.origin+'/auth/callback',data:{first:draft.first.trim(),last:draft.last.trim()}}});if(r.error)throw r.error;if(r.data.session){await enter()}else go('verify')}
@@ -43,7 +45,14 @@ export default function RecordRoom({children}:{children:ReactNode}){
  if(step==='recover'){const r=await auth.resetPasswordForEmail(email);if(r.error)throw r.error;go('recoveryCode')}
  if((step==='settings'&&changingPassword||step==='newPassword')&&password!==repeatPassword)throw Error('Passwords do not match.');
  if(step==='newPassword'){const r=await auth.updateUser({password});if(r.error)throw r.error;await enter()}
- if(step==='setup'||step==='settings'){const checkedInvoice=invoiceSettingsSchema.safeParse(draft.invoiceSettings);if(!checkedInvoice.success)throw Error(checkedInvoice.error.issues[0].message);const next={...draft,folders:folderText.split(',').map(v=>v.trim()).filter(Boolean)};const {settings:s}=await api('/api/account','PUT',next);if(!s)throw Error("Settings were not saved.");save(s);values(s);if(password||email!==accountEmail){const r=await auth.updateUser({...password?{password}:{},...email!==accountEmail?{email}:{}});if(r.error)throw r.error;if(email!==accountEmail){err('Check your email to confirm the change. Your new address must also be on the beta list.');pass('');return}}if(step==='settings')closeSettings();else go('workspace')}
+ if(step==='setup'||step==='settings'){const checkedInvoice=invoiceSettingsSchema.safeParse(draft.invoiceSettings);if(!checkedInvoice.success)throw Error(checkedInvoice.error.issues[0].message);const next={...draft,folders:folderText.split(',').map(v=>v.trim()).filter(Boolean)};if(step==='settings'&&!password&&email===accountEmail){
+ const valid=settingsSchema.safeParse(next);
+ if(!valid.success)throw Error(valid.error.issues[0].message);
+ save(valid.data);values(valid.data);closeSettings();
+ writes.enqueue('settings',async()=>{const result=await api('/api/account','PUT',valid.data);if(!result.settings)throw Error('Could not save settings.')});
+ return;
+ }
+ await writes.wait('settings');const {settings:s}=await api('/api/account','PUT',next);if(!s)throw Error("Settings were not saved.");save(s);values(s);if(password||email!==accountEmail){const r=await auth.updateUser({...password?{password}:{},...email!==accountEmail?{email}:{}});if(r.error)throw r.error;if(email!==accountEmail){err('Check your email to confirm the change. Your new address must also be on the beta list.');pass('');return}}if(step==='settings')closeSettings();else go('workspace')}
  })}
  const field=(k:'first'|'last',label:string)=><label>{label}<input required maxLength={80} autoComplete={k==='first'?'given-name':'family-name'} value={draft[k]} onChange={e=>edit({...draft,[k]:e.target.value})}/></label>;
  const setting=step==='settings'||step==='setup';
@@ -54,7 +63,7 @@ export default function RecordRoom({children}:{children:ReactNode}){
   window.addEventListener('popstate',pop);return()=>window.removeEventListener('popstate',pop)
  },[step,settings,accountEmail]);
  const ctx={settings,accountEmail,edit:()=>{if(!history.state?.rrSettings)history.pushState({...history.state,rrSettings:true},'',location.href);showSettings()}};
- return <Studio.Provider value={ctx}><WhatsNew key={accountEmail} enabled={step==='workspace'}/>{(step==='workspace'||step==='settings')&&<div hidden={step==='settings'}>{children}</div>}{step!=='workspace'&&<main className="rr-gate"><section className={'rr-panel'+(step==='settings'&&settingsPage==='invoice'?' rr-invoice-settings-panel':'')}>{step==='settings'&&<button type="button" className="rr-settings-close" aria-label="Close settings" title="Close settings" onClick={closeSettings}><X size={20}/></button>}<img src="/record-room.webp" alt="Record Room" className="rr-logo"/><h1>{step==='settings'&&settingsPage==='invoice'?'Invoice settings':titles[step]}</h1><form onSubmit={submit}>
+ return <Studio.Provider value={ctx}><BackgroundStatus/><WhatsNew key={accountEmail} enabled={step==='workspace'}/>{(step==='workspace'||step==='settings')&&<div hidden={step==='settings'}>{children}</div>}{step!=='workspace'&&<main className="rr-gate"><section className={'rr-panel'+(step==='settings'&&settingsPage==='invoice'?' rr-invoice-settings-panel':'')}>{step==='settings'&&<button type="button" className="rr-settings-close" aria-label="Close settings" title="Close settings" onClick={closeSettings}><X size={20}/></button>}<img src="/record-room.webp" alt="Record Room" className="rr-logo"/><h1>{step==='settings'&&settingsPage==='invoice'?'Invoice settings':titles[step]}</h1><form onSubmit={submit}>
  {step==='settings'&&settingsPage==='invoice'?<><button type="button" onClick={()=>setSettingsPage('studio')}>Back to settings</button><InvoiceSettingsEditor accountEmail={accountEmail} value={draft.invoiceSettings} onChange={value=>edit({...draft,invoiceSettings:value})} payee={[draft.first,draft.last].join(' ')}/></>:<>
  {(step==='signup'||setting)&&<div className="rr-pair">{field('first','First name')}{field('last','Last name')}</div>}
  {(['login','signup','recover','settings'].includes(step))&&<label>Email<input type="email" required autoComplete="email" value={email} onChange={e=>mail(e.target.value)}/></label>}
