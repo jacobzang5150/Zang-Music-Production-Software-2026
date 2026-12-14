@@ -1,0 +1,8 @@
+/* Raise the header's stacking context while the bell is open.
+   The more specific mobile rule keeps the header sticky. */
+:where(.shell > main > header:has(.notification-menu[open])) {
+  position: relative;
+}
+.shell > main > header:has(.notification-menu[open]) {
+  z-index: 19;
+}
