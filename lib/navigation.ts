@@ -45,3 +45,7 @@ export function connectWorkspaceHistory(host:HistoryHost,onRoute:(route:Workspac
   dispose(){host.removeEventListener('popstate',pop)}
  };
 }
+
+export function projectClientRoute(project:{id:string;clientId?:string}):WorkspaceRoute{
+ return {view:'Leads',selected:project.clientId||'from-project:'+project.id};
+}

@@ -12,10 +12,13 @@ export default function Clients({selected,onOpen,onBack,onDirtyChange,projects,p
  const [clients,setClients]=useState<Client[]>([]),[loaded,setLoaded]=useState(false);
  const [draft,setDraft]=useState<Client|null>(null),[error,setError]=useState(''),[notice,setNotice]=useState('');
  const [search,setSearch]=useState(''),[adding,setAdding]=useState(false),[name,setName]=useState('');
- const current=clients.find(client=>client.id===selected);
+ const source=selected?.startsWith('from-project:')?projects.find(p=>p.id===selected.slice('from-project:'.length)):undefined;
+ const current=source
+  ?clients.find(client=>clientProjects([source],client,clients).length>0)
+  :clients.find(client=>client.id===selected);
  async function load(){
   setError('');
-  try{await writes.wait('client');const response=await fetch('/api/clients',{cache:'no-store'});if(!response.ok)throw Error('Could not load clients.');const rows=await response.json() as Client[];setClients(old=>[...rows.filter(r=>!old.some(c=>c.id===r.id)),...old])}
+  try{if(selected?.startsWith('from-project:'))await writes.wait('project:'+selected.slice('from-project:'.length));await writes.wait('client');const response=await fetch('/api/clients',{cache:'no-store'});if(!response.ok)throw Error('Could not load clients.');const rows=await response.json() as Client[];setClients(old=>[...rows.filter(r=>!old.some(c=>c.id===r.id)),...old])}
   catch(error){setError((error as Error).message)}finally{setLoaded(true)}
  }
  useEffect(()=>{void load()},[]);
@@ -54,7 +57,7 @@ export default function Clients({selected,onOpen,onBack,onDirtyChange,projects,p
  return <section className="clients-section" aria-label={selected?'Client profile':'Clients'}>
  {selected?<><button type="button" className="back" onClick={()=>onBack()}><ArrowLeft size={16}/> Back to Clients</button>
  <div className="title-row"><h1>{current?.name||'Client profile'}</h1></div>
- {!loaded?<div className="empty">Loading client…</div>:!current?<div className="empty">Client unavailable.</div>:draft&&<form className="client-profile" onSubmit={event=>{event.preventDefault();void save(draft)}}>
+ {!loaded||(selected.startsWith('from-project:')&&!projectsLoaded)?<div className="empty">Loading client…</div>:!current?<div className="empty">No matching client profile. Check the client in Edit Project.</div>:draft&&<form className="client-profile" onSubmit={event=>{event.preventDefault();void save(draft)}}>
  <div className="client-profile-grid">{field('phone','Phone number','tel')}{field('email','Email address','email')}{field('company','Company / organization')}{field('website','Website','url')}
  <label className="client-profile-wide">Address<textarea rows={3} maxLength={2000} value={draft.address||''} onChange={event=>setDraft({...draft,address:event.target.value})}/></label>
  <label className="client-profile-wide">Notes<textarea rows={6} maxLength={10000} value={draft.notes||''} onChange={event=>setDraft({...draft,notes:event.target.value})}/></label></div>

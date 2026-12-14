@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {connectWorkspaceHistory,readRoute,routeHash,type WorkspaceRoute} from '../lib/navigation.ts';
+import {projectClientRoute,connectWorkspaceHistory,readRoute,routeHash,type WorkspaceRoute} from '../lib/navigation.ts';
 
 function browser(hash='#/projects'){
  const listeners=new Set<()=>void>();
@@ -74,4 +74,17 @@ test('client profile deep links and legacy Leads links resolve to Clients',()=>{
  assert.equal(routeHash(route),'#/clients/client%2Fwith%20spaces');
  assert.deepEqual(readRoute(routeHash(route)),route);
  assert.deepEqual(readRoute('#/leads'),{view:'Leads',selected:null});
+});
+
+test('project header opens the linked client and Back returns to the originating project',()=>{
+ for(const hash of ['#/home/song','#/queue/song']){
+  const {host}=browser(hash);
+  const history=connectWorkspaceHistory(host,()=>{});
+  history.navigate(projectClientRoute({id:'song',clientId:'artist 1'}));
+  assert.equal(host.location.hash,'#/clients/artist%201');
+  host.history.go(-1);
+  assert.equal(host.location.hash,hash);
+  history.dispose();
+ }
+ assert.equal(routeHash(projectClientRoute({id:'song'})),'#/clients/from-project%3Asong');
 });

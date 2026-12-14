@@ -142,6 +142,9 @@ const history: Release[] = [
   {id: '2026-12-12-client-projects', notes: [
     ['Clients', 'projects', 'Open a client profile to see all their projects and overdubs below their contact details. Select a project to open it.'],
   ]},
+  {id: '2026-12-14-project-client-link', notes: [
+    ['Clients', 'project-link', 'Select the client name at the top of a project or overdub to see their contact details and other projects.'],
+  ]},
 ];
 
 export const currentReleaseId = history[history.length - 1].id;
