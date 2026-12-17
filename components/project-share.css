@@ -1,0 +1,21 @@
+.project-share-dialog{color:var(--ink);background:var(--mint);border:1px solid var(--line);border-radius:12px;width:min(520px,calc(100vw - 28px));max-height:calc(100dvh - 36px);padding:24px;overflow:auto;margin:auto;box-shadow:0 20px 70px #0008}
+.project-share-dialog::backdrop{background:#0009;backdrop-filter:blur(5px)}
+.project-share-dialog>header{display:flex;justify-content:space-between;align-items:flex-start;gap:16px;margin-bottom:20px}
+.project-share-dialog h2{font-size:22px;margin:0 0 5px}
+.project-share-dialog p,.share-option small{color:var(--muted);line-height:1.5}
+.share-close{display:grid;place-items:center;min-width:38px;height:38px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink)}
+.share-option{display:flex;align-items:flex-start;gap:12px;margin-top:18px;padding:14px 0;border-top:1px solid var(--line)}
+.share-option input{margin-top:3px;accent-color:var(--accent);width:18px;height:18px;flex:none}
+.share-option strong,.share-option small{display:block}
+.share-option small{margin-top:5px;font-size:12px}
+.share-link{margin:12px 0 20px}
+.share-link>label{font-size:12px;color:var(--muted);display:block;margin-bottom:8px}
+.share-link>div{display:flex;gap:8px}
+.share-link input{width:100%;min-width:0;background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:6px;padding:10px}
+.share-link button,.share-link a{display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
+.share-link a{font-size:12px;margin-top:10px;color:var(--ink)}
+.project-share-dialog>footer{display:flex;align-items:center;gap:10px;margin-top:18px;justify-content:flex-end}
+.project-share-dialog>footer .share-revoke{margin-right:auto}
+@media(max-width:480px){.project-share-dialog{padding:18px}.share-link input{font-size:16px}}
+
+.project-icon-actions > .project-share-button{grid-column:1;grid-row:2}

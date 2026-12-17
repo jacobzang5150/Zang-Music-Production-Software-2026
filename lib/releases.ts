@@ -157,6 +157,9 @@ const history: Release[] = [
   {id: 'substage-deadlines', notes: [
     ['Completion stages', 'deadlines', 'Set a separate date and time for each substage using its clock button when editing a project. Parent and substage deadlines clear independently and appear in the Queue countdown.'],
   ]},
+  {id: '2026-12-17-client-project-sharing', notes: [
+    ['Projects', 'client-sharing', 'Share a live, read-only project link with your client. Choose whether to show the budget or other ongoing projects for that client, and revoke access at any time.'],
+  ]},
 ];
 
 export const currentReleaseId = history[history.length - 1].id;
