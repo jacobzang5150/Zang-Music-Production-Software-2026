@@ -90,3 +90,23 @@ export async function pickDriveFolder(config:DriveConfig,token:string,parent?:st
   picker.setVisible(true);
  });
 }
+
+// Artist view uses Google's browser token model only, with the artist's own
+// read-only permission. Keep it separate from the remembered studio connection.
+export const ARTIST_DRIVE_SCOPE='https://www.googleapis.com/auth/drive.readonly';
+export async function prepareArtistDriveIdentity(){
+ if(!identityPromise)identityPromise=(window.google?.accounts?Promise.resolve():loadScript('https://accounts.google.com/gsi/client')).catch(e=>{identityPromise=null;throw e});
+ return identityPromise;
+}
+export function connectArtistDrive(clientId:string):Promise<string>{
+ return new Promise((resolve,reject)=>{
+  if(!clientId||!window.google?.accounts)return reject(new Error('Google sign-in is not ready. Please retry.'));
+  const client=window.google.accounts.oauth2.initTokenClient({client_id:clientId,scope:ARTIST_DRIVE_SCOPE,include_granted_scopes:false,
+   callback:r=>{
+    if(r.error||!r.access_token){reject(new Error('Google sign-in was not completed.'));return}
+    if(!r.scope?.split(' ').includes(ARTIST_DRIVE_SCOPE)){reject(new Error('Allow read-only Drive access to view these files.'));return}
+    resolve(r.access_token)
+   },error_callback:()=>reject(new Error('Google sign-in was closed or blocked. Please retry.'))});
+  client.requestAccessToken({prompt:'select_account'})
+ });
+}

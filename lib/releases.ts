@@ -172,6 +172,9 @@ const history: Release[] = [
   {id: '2026-12-17-artist-view-label', notes: [
     ['Projects', 'client-sharing', 'Share a live, read-only project link with a personalized message preview. Artist view always includes the artist’s ongoing and past projects. Choose whether to show this project’s budget, and revoke access at any time.'],
   ]},
+  {id: '2026-12-17-artist-drive-view', notes: [
+    ['Projects', 'client-sharing', 'Share a live, read-only project link with a personalized message preview. Artist view includes the artist’s ongoing and past projects, plus a Record Room Google Drive browser with folder navigation and file previews. Choose whether to show this project’s budget, and revoke access at any time.'],
+  ]},
 ];
 
 export const currentReleaseId = history[history.length - 1].id;

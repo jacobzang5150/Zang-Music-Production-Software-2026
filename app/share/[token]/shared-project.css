@@ -46,3 +46,13 @@
 .client-share-empty{max-width:540px;padding:36px 0}
 .client-share-empty p{color:var(--muted);margin-top:16px}
 @media(max-width:600px){.client-share-page{padding:20px 16px 40px}.client-share-header{margin-bottom:28px}.client-project-heading{gap:15px}.client-song{padding:14px}.client-overall{padding:16px}}
+/* Use the workspace Drive window styles; only the artist-only chrome differs. */
+.artist-drive-dialog{position:fixed;inset:0;margin:auto;padding:0;max-width:calc(100vw - 64px);max-height:calc(100dvh - 24px)}
+.artist-drive-dialog::backdrop{background:var(--tone-07050bbd,#07050bbd);backdrop-filter:blur(7px)}
+.artist-drive-dialog .drive-window-head{flex-shrink:0}
+.artist-drive-dialog .drive-window-footer.artist-drive-footer{display:flex;justify-content:center;text-align:center}
+.artist-drive-access{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:12px 24px;border-bottom:1px solid var(--tone-302631,#302631);flex-shrink:0}
+.artist-drive-access p{flex:1;min-width:180px;font-size:13px;line-height:1.5}
+.artist-drive-access button{white-space:nowrap;padding:8px 11px;font-size:12px}
+.artist-drive-dialog .drive-file-open:disabled{cursor:default}
+@media(max-width:900px){.artist-drive-dialog{max-width:calc(100vw - 24px)}.artist-drive-access{padding:12px}}
