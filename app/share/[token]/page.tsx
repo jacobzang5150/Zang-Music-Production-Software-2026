@@ -2,11 +2,21 @@ import type {Metadata} from 'next';
 import {Check,ArrowLeft,ArrowUpRight,FolderOpen,ChevronRight} from 'lucide-react';
 import {readShare} from '@/lib/project-share-store';
 import SharedProjectRefresh from '@/components/shared-project-refresh';
-import type {ProjectShareView} from '@/lib/project-share';
+import {projectShareTitle,groupSharedProjects,type ProjectShareView} from '@/lib/project-share';
 import './shared-project.css';
 
 export const dynamic='force-dynamic';
-export const metadata:Metadata={title:'Project progress | Record Room',description:'View your project progress in Record Room.',robots:{index:false,follow:false},referrer:'no-referrer'};
+type SharePageProps={params:Promise<{token:string}>;searchParams:Promise<{project?:string|string[];client?:string|string[]}>};
+export async function generateMetadata({params,searchParams}:SharePageProps):Promise<Metadata>{
+ const {token}=await params,query=await searchParams;
+ const view=await readShare(token,typeof query.project==='string'?query.project:undefined).catch(()=>null);
+ const title=view?projectShareTitle(view.project):'Project progress | Record Room';
+ const description='View your project progress in Record Room.';
+ const logo='https://recordroomhq.com/record-room.webp';
+ return {title,description,robots:{index:false,follow:false},referrer:'no-referrer',
+  openGraph:{title,description,siteName:'Record Room',type:'website',images:[{url:logo,alt:'Record Room'}]},
+  twitter:{card:'summary',title,description,images:[logo]}};
+}
 const pct=(value:number)=>Math.round(value)+'%';
 function Meter({value}:{value:number}){return <div className="client-meter" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(value)}><span style={{width:pct(value)}}/></div>}
 function Checkmark({checked}:{checked:boolean}){return <span className={'client-check'+(checked?' checked':'')} role="img" aria-label={checked?'Complete':'Incomplete'}>{checked&&<Check size={13} strokeWidth={3}/>}</span>}
@@ -22,7 +32,7 @@ function SharedBudget({view}:{view:ProjectShareView}){
  </section>;
 }
 
-export default async function SharedProjectPage({params,searchParams}:{params:Promise<{token:string}>;searchParams:Promise<{project?:string|string[];client?:string|string[]}>}){
+export default async function SharedProjectPage({params,searchParams}:SharePageProps){
  const {token}=await params,query=await searchParams;
  let view:ProjectShareView|null=null,unavailable=false;
  try{view=await readShare(token,typeof query.project==='string'?query.project:undefined)}catch{unavailable=true}
@@ -30,10 +40,12 @@ export default async function SharedProjectPage({params,searchParams}:{params:Pr
  const p=view.project,base='/share/'+token;
  const directory=query.client==='1'&&view.includeOther;
  const projectHref=(id:string)=>base+'?project='+encodeURIComponent(id);
+ const groups=groupSharedProjects(view.projects);
+ const groupList=(title:string,projects:ProjectShareView['projects'])=>projects.length>0&&<section className="client-project-directory"><h2>{title}</h2>{projects.map(project=><a className="client-project-item" href={projectHref(project.id)} key={project.id}><span><strong>{project.name}</strong><small>{project.type}{project.delivered?' · Delivered':''}</small></span><ChevronRight size={20}/></a>)}</section>;
  return <main className="client-share-page">
   <SharedProjectRefresh/>
   <div className="client-share-header"><img src="/record-room.webp" alt="Record Room"/><span>Client view</span></div>
-  {directory?<><a className="client-back" href={projectHref(p.id)}><ArrowLeft size={17}/> Back to project</a><h1>{p.client}</h1><section className="client-project-directory"><h2>Projects</h2>{view.projects.map(project=><a className="client-project-item" href={projectHref(project.id)} key={project.id}><span><strong>{project.name}</strong><small>{project.type}</small></span><ChevronRight size={20}/></a>)}</section></>:
+  {directory?<><a className="client-back" href={projectHref(p.id)}><ArrowLeft size={17}/> Back to project</a><h1>{p.client}</h1>{groupList("Ongoing projects",groups.ongoing)}{groupList("Past projects",groups.past)}</>:
   <>
    <div className="client-project-heading"><div><div className="client-eyebrow">{p.type}{p.delivered?' · Delivered':''}</div><h1>{view.includeOther?<a href={projectHref(p.id)+'&client=1'}>{p.client}<ChevronRight size={22} aria-hidden="true"/></a>:p.client}</h1><p>{p.name}</p></div>
     {p.driveUrl&&<a className="client-drive" href={p.driveUrl} target="_blank" rel="noopener noreferrer"><FolderOpen size={19}/> Google Drive <ArrowUpRight size={16}/></a>}</div>

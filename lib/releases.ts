@@ -160,6 +160,9 @@ const history: Release[] = [
   {id: '2026-12-17-client-project-sharing', notes: [
     ['Projects', 'client-sharing', 'Share a live, read-only project link with your client. Choose whether to show the budget or other ongoing projects for that client, and revoke access at any time.'],
   ]},
+  {id: '2026-12-17-sharing-preview-history', notes: [
+    ['Projects', 'client-sharing', 'Share a live, read-only project link with a personalized message preview. Choose whether to show the budget or the client’s ongoing and past projects, and revoke access at any time.'],
+  ]},
 ];
 
 export const currentReleaseId = history[history.length - 1].id;

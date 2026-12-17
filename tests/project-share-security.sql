@@ -22,6 +22,18 @@ begin
  result:=public.studio_read_project_share(grant_token,null);
  if jsonb_array_length(result->'projects')<>2 or result->'budget'<>'null'::jsonb then raise exception 'incorrect visibility / budget private'; end if;
  if public.studio_read_project_share(grant_token,'different') is not null or public.studio_read_project_share(grant_token,'foreign') is not null or public.studio_read_project_share(grant_token,'delivered') is not null then raise exception 'scope leak'; end if;
+ -- Expanding prior links to delivered projects is an explicit owner opt-in.
+ result:=public.studio_manage_project_share_v2(studio,'root','read');
+ if result->'share'->'includePast' is distinct from 'false'::jsonb then raise exception 'old link gained access'; end if;
+ result:=public.studio_manage_project_share_v2(studio,'root','save',replacement_token,true,false,true);
+ if result->'share'->>'token' is distinct from grant_token or result->'share'->'includePast' is distinct from 'true'::jsonb then raise exception 'past selection not saved'; end if;
+ result:=public.studio_read_project_share(grant_token,null);
+ if jsonb_array_length(result->'projects')<>3 or not(result->'projects' @> '[{"id":"delivered","delivered":true}]'::jsonb) then raise exception 'past project missing'; end if;
+ if public.studio_read_project_share(grant_token,'delivered') is null or public.studio_read_project_share(grant_token,'delivered')->'budget' is distinct from 'null'::jsonb then raise exception 'past project scope incorrect'; end if;
+ if public.studio_read_project_share(grant_token,'different') is not null or public.studio_read_project_share(grant_token,'foreign') is not null then raise exception 'past scope leak'; end if;
+ perform public.studio_manage_project_share_v2(studio,'root','save',replacement_token,true,false,false);
+ if public.studio_read_project_share(grant_token,'delivered') is not null then raise exception 'past visible after opt-out'; end if;
+ if has_function_privilege('anon','public.studio_manage_project_share_v2(text,text,text,text,boolean,boolean,boolean)','execute') or has_function_privilege('authenticated','public.studio_manage_project_share_v2(text,text,text,text,boolean,boolean,boolean)','execute') then raise exception 'new RPC publicly accessible'; end if;
  result:=public.studio_manage_project_share(studio,'root','save',replacement_token,true,true);
  if result->'share'->>'token' is distinct from grant_token then raise exception 'link changed unexpectedly'; end if;
  if public.studio_read_project_share(grant_token,null)->'budget'='null'::jsonb then raise exception 'approved budget missing'; end if;

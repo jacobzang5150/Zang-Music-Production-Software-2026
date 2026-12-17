@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {createBudget} from '../lib/budget.ts';
 import {readBudgetModel,writeBudgetModel} from '../lib/budget-model.ts';
 import {newProject} from '../lib/projects.ts';
-import {projectShareView,shareTokenSchema,shareOptionsSchema} from '../lib/project-share.ts';
+import {projectShareView,shareTokenSchema,shareOptionsSchema,projectShareTitle,groupSharedProjects} from '../lib/project-share.ts';
 
 function fixture(){
  const p={...newProject(),id:'one',client:'Test Artist',clientId:'client1',name:'Single',type:'Single' as const,
@@ -40,4 +40,23 @@ test('shares reject malformed tokens and unsafe Drive destinations',()=>{
  assert(!shareOptionsSchema.safeParse({id:'a',includeOther:true}).success);
  const grant=fixture();
  assert.equal(projectShareView({...grant,project:{...grant.project,deliverablesUrl:'https://example.com'}}).project.driveUrl,null);
+});
+
+
+test('message previews use track names for one song and the full project name for multi-song releases',()=>{
+ const grant=fixture(),single=projectShareView(grant);
+ assert.equal(projectShareTitle(single.project),'Progress for Track by Test Artist');
+ const album=projectShareView({...grant,project:{...grant.project,name:'Two Track EP',type:'EP',songs:[...grant.project.songs,{id:'song-2',name:'Next Track',completed:[]}]}});
+ assert.equal(projectShareTitle(album.project),'Progress for Two Track EP by Test Artist');
+});
+
+test('client directory distinguishes delivered history without exposing payment details',()=>{
+ const grant=fixture();
+ const view=projectShareView({...grant,projects:[...grant.projects,{id:'past',name:'Old Song',type:'Single',delivered:true,paymentReceivedAt:'PRIVATE_PAYMENT'}]});
+ const {ongoing,past}=groupSharedProjects(view.projects);
+ assert.equal(ongoing.length,1);
+ assert.equal(past.length,1);
+ assert.equal(past[0].id,'past');
+ assert(!JSON.stringify(view).includes('PRIVATE_PAYMENT'));
+ assert(shareOptionsSchema.safeParse({id:'one',includeOther:true,showBudget:false,includePast:true}).success);
 });

@@ -6,14 +6,14 @@ import {parseDriveLink} from './drive-files.ts';
 
 export const shareTokenSchema=z.string().regex(/^[a-f0-9]{64}$/);
 export const shareProjectIdSchema=z.string().min(1).max(80);
-export const shareOptionsSchema=z.object({id:shareProjectIdSchema,includeOther:z.boolean(),showBudget:z.boolean()});
+export const shareOptionsSchema=z.object({id:shareProjectIdSchema,includeOther:z.boolean(),showBudget:z.boolean(),includePast:z.boolean().default(false)});
 export type ShareOptions=z.infer<typeof shareOptionsSchema>;
-export type ShareSettings={token:string;includeOther:boolean;showBudget:boolean};
+export type ShareSettings={token:string;includeOther:boolean;showBudget:boolean;includePast:boolean};
 export type OwnerShare={canIncludeOthers?:boolean;share:ShareSettings|null};
 
 const rawShareSchema=z.object({
  primaryId:shareProjectIdSchema,includeOther:z.boolean(),project:z.unknown(),
- projects:z.array(z.object({id:shareProjectIdSchema,name:z.string(),type:z.string()})),
+ projects:z.array(z.object({id:shareProjectIdSchema,name:z.string(),type:z.string(),delivered:z.boolean().default(false)})),
  budget:z.unknown().nullable(),budgetRequested:z.boolean(),linkedBudget:z.boolean()
 });
 
@@ -51,3 +51,11 @@ export function projectShareView(raw:unknown){
  };
 }
 export type ProjectShareView=ReturnType<typeof projectShareView>;
+
+// Single-track projects use the actual song title; albums/EPs use the shared project title.
+export function projectShareTitle(project:ProjectShareView['project']){
+ return 'Progress for '+(project.songs.length===1?project.songs[0].name:project.name)+' by '+project.client;
+}
+export function groupSharedProjects(projects:ProjectShareView['projects']){
+ return {ongoing:projects.filter(p=>!p.delivered),past:projects.filter(p=>p.delivered)};
+}
