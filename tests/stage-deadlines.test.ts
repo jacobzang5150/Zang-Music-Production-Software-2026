@@ -21,3 +21,25 @@ test('countdown uses elapsed time including hours and minutes, and local input r
  assert.equal(stageCountdown('2026-11-14T15:00:00Z',new Date('2026-11-13T12:30:00Z')),'1d 2h 30m left');assert.equal(stageCountdown('2026-11-13T15:00:00Z',new Date('2026-11-14T15:00:00Z')),'Overdue by 1d');
  const iso='2026-11-13T15:30:00.000Z';assert.equal(new Date(localStageDeadline(iso)).toISOString(),iso);assert.equal(localStageDeadline(), '');
 });
+
+test('parent and substage deadlines are independent and use chronological order',()=>{
+ const p=project(),parent=p.stages[0];
+ parent.substages=[{id:'review',name:'Review',deadline:'2026-11-14T18:00:00Z'}];
+ assert.equal(nextStageDeadline([p])?.stage.id,parent.id);
+ p.songs[0].completed=[parent.id];
+ const next=nextStageDeadline([p]);
+ assert.equal(next?.stage.id,'review');assert.equal(next?.parent.id,parent.id);assert.equal(next?.substage,true);
+ p.songs[0].completed=['review'];
+ assert.equal(nextStageDeadline([p])?.stage.id,parent.id);
+ p.songs[0].completed=[parent.id,'review','mix'];assert.equal(nextStageDeadline([p]),null);
+});
+test('substage deadlines persist in projects and templates and remain optional',async()=>{
+ const {templateFromProject,applyProjectTemplate}=await import('../lib/project-templates.ts');
+ const p=project(),deadline='2026-11-14T18:00:00Z';
+ p.stages[0].substages=[{id:'review',name:'Review',deadline}];
+ const parsed=ProjectSchema.parse(p);
+ assert.equal(parsed.stages[0].substages?.[0].deadline,deadline);
+ assert.equal(applyProjectTemplate(templateFromProject(parsed)).stages[0].substages?.[0].deadline,deadline);
+ p.stages[0].substages[0].deadline='invalid';assert(!ProjectSchema.safeParse(p).success);
+ delete p.stages[0].substages[0].deadline;assert(ProjectSchema.safeParse(p).success);
+});

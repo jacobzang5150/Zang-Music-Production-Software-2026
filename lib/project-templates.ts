@@ -10,7 +10,7 @@ export const projectTemplateSchema = z.object({
   stages: z.array(z.object({
     id: z.string().min(1).max(80), name: text(80), weight: z.number().min(0).max(100),
     deadline: z.string().datetime().optional(),
-    substages: z.array(z.object({id: z.string().min(1).max(80), name: text(80)})).max(30).optional(),
+    substages: z.array(z.object({id: z.string().min(1).max(80), name: text(80), deadline: z.string().datetime().optional()})).max(30).optional(),
   })).min(1).max(30),
   songs: z.array(z.object({name: text(160)})).min(1).max(100),
 }).superRefine((model, context) => {

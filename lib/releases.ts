@@ -154,6 +154,9 @@ const history: Release[] = [
   {id: '2026-12-16-project-name-order', notes: [
     ['Projects', 'name-order', 'Open projects and overdubs now show your preferred name first, just like their cards. Select the client name on either line to open their profile.'],
   ]},
+  {id: 'substage-deadlines', notes: [
+    ['Completion stages', 'deadlines', 'Set a separate date and time for each substage using its clock button when editing a project. Parent and substage deadlines clear independently and appear in the Queue countdown.'],
+  ]},
 ];
 
 export const currentReleaseId = history[history.length - 1].id;
