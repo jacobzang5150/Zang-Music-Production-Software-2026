@@ -44,7 +44,7 @@ export default async function SharedProjectPage({params,searchParams}:SharePageP
  const groupList=(title:string,projects:ProjectShareView['projects'])=>projects.length>0&&<section className="client-project-directory"><h2>{title}</h2>{projects.map(project=><a className="client-project-item" href={projectHref(project.id)} key={project.id}><span><strong>{project.name}</strong><small>{project.type}{project.delivered?' · Delivered':''}</small></span><ChevronRight size={20}/></a>)}</section>;
  return <main className="client-share-page">
   <SharedProjectRefresh/>
-  <div className="client-share-header"><img src="/record-room.webp" alt="Record Room"/><span>Client view</span></div>
+  <div className="client-share-header"><img src="/record-room.webp" alt="Record Room"/><span>Artist view</span></div>
   {directory?<><a className="client-back" href={projectHref(p.id)}><ArrowLeft size={17}/> Back to project</a><h1>{p.client}</h1>{groupList("Ongoing projects",groups.ongoing)}{groupList("Past projects",groups.past)}</>:
   <>
    <div className="client-project-heading"><div><div className="client-eyebrow">{p.type}{p.delivered?' · Delivered':''}</div><h1>{view.canBrowseClient?<a href={projectHref(p.id)+'&client=1'}>{p.client}<ChevronRight size={22} aria-hidden="true"/></a>:p.client}</h1><p>{p.name}</p></div>
