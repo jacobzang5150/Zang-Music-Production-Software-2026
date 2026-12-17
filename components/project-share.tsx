@@ -8,14 +8,13 @@ import './project-share.css';
 export default function ProjectShare({project}:{project:{id:string;name:string;client:string;clientId?:string}}){
  const dialog=useRef<HTMLDialogElement>(null);
  const [open,setOpen]=useState(false),[ready,setReady]=useState(false),[busy,setBusy]=useState(false);
- const [share,setShare]=useState<ShareSettings|null>(null),[includeOther,setIncludeOther]=useState(!!project.clientId),[showBudget,setShowBudget]=useState(false),[canInclude,setCanInclude]=useState(!!project.clientId);
+ const [share,setShare]=useState<ShareSettings|null>(null),[showBudget,setShowBudget]=useState(false);
  const [error,setError]=useState(''),[copied,setCopied]=useState(false);
  const path='/api/project-share?id='+encodeURIComponent(project.id);
  const url=share?new URL('/share/'+share.token+'?v=2',typeof window==='undefined'?'https://recordroomhq.com':window.location.origin).href:'';
- const changed=!!share&&(share.includeOther!==includeOther||share.showBudget!==showBudget);
+ const changed=!!share&&(share.showBudget!==showBudget);
  function accept(result:OwnerShare){
-  setShare(result.share);setCanInclude(!!result.canIncludeOthers);
-  setIncludeOther(result.share?.includeOther??!!result.canIncludeOthers);
+  setShare(result.share);
   setShowBudget(result.share?.showBudget??false);
  }
  useEffect(()=>{
@@ -38,7 +37,7 @@ export default function ProjectShare({project}:{project:{id:string;name:string;c
   try{
    await writes.wait('project:'+project.id);
    const response=await fetch(path,{method:revoke?'DELETE':'PUT',headers:{'Content-Type':'application/json'},
-    body:revoke?undefined:JSON.stringify({id:project.id,includeOther,showBudget})});
+    body:revoke?undefined:JSON.stringify({id:project.id,showBudget})});
    const data=await response.json() as OwnerShare&{error?:string};
    if(!response.ok)throw Error(data.error||'Could not update sharing.');
    if(revoke){setShare(null);setShowBudget(false)}else accept(data);
@@ -54,8 +53,7 @@ export default function ProjectShare({project}:{project:{id:string;name:string;c
    <header><div><h2 id="project-share-heading">Share project</h2><p>{project.client} · {project.name}</p></div><button type="button" className="share-close" aria-label="Close sharing" onClick={close}><X size={21}/></button></header>
    {error&&<div role="alert" className="error">{error}</div>}
    {!ready?<p>{error?'Close and reopen sharing to retry.':'Loading sharing…'}</p>:<>
-    <p className="share-description">Anyone with this link can view live completion stages and the Google Drive link. Past projects for the same client are always included. Drive permissions still apply.</p>
-    <label className="share-option"><input type="checkbox" checked={includeOther} disabled={!canInclude||busy} onChange={e=>{setIncludeOther(e.target.checked);setCopied(false)}}/><span><strong>Include other ongoing projects for {project.client}</strong><small>{canInclude?'The client can see their ongoing projects, including future ones, by selecting their name.':'A saved client profile is required to include other projects.'}</small></span></label>
+    <p className="share-description">Anyone with this link can view live completion stages and the Google Drive link. By selecting their name, clients can view their ongoing and past projects. Drive permissions still apply.{!project.clientId&&' Link this project to a saved client profile to display their other projects.'}</p>
     <label className="share-option"><input type="checkbox" checked={showBudget} disabled={busy} onChange={e=>{setShowBudget(e.target.checked);setCopied(false)}}/><span><strong>Show budget for this project</strong><small>Includes rates, quantities and totals. A linked budget is shown only when all its projects belong to this client. Private session notes are excluded.</small></span></label>
     {share&&<div className="share-link"><label htmlFor="client-share-url">Client link</label><div><input id="client-share-url" readOnly value={url} onFocus={e=>e.currentTarget.select()}/><button type="button" className="primary" disabled={changed||busy} onClick={()=>void copy()}>{copied?<Check size={17}/>:<Copy size={17}/>} {copied?'Copied':'Copy'}</button></div><a href={url} target="_blank" rel="noopener noreferrer">Open client view <ExternalLink size={14}/></a></div>}
     <footer>{share&&<button type="button" className="secondary share-revoke" disabled={busy} onClick={()=>{if(confirm('Disable this client link? Anyone using it will lose access.'))void update(true)}}>Revoke link</button>}

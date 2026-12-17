@@ -6,9 +6,9 @@ import {parseDriveLink} from './drive-files.ts';
 
 export const shareTokenSchema=z.string().regex(/^[a-f0-9]{64}$/);
 export const shareProjectIdSchema=z.string().min(1).max(80);
-export const shareOptionsSchema=z.object({id:shareProjectIdSchema,includeOther:z.boolean(),showBudget:z.boolean()});
+export const shareOptionsSchema=z.object({id:shareProjectIdSchema,showBudget:z.boolean()});
 export type ShareOptions=z.infer<typeof shareOptionsSchema>;
-export type ShareSettings={token:string;includeOther:boolean;showBudget:boolean};
+export type ShareSettings={token:string;showBudget:boolean};
 export type OwnerShare={canIncludeOthers?:boolean;share:ShareSettings|null};
 
 const rawShareSchema=z.object({

@@ -166,6 +166,9 @@ const history: Release[] = [
   {id: '2026-12-17-sharing-always-past-projects', notes: [
     ['Projects', 'client-sharing', 'Share a live, read-only project link with a personalized message preview. Past projects always appear in the client’s shared profile. Choose whether to share their other ongoing projects or this project’s budget, and revoke access at any time.'],
   ]},
+  {id: '2026-12-17-sharing-all-client-projects', notes: [
+    ['Projects', 'client-sharing', 'Share a live, read-only project link with a personalized message preview. The client’s ongoing and past projects are always included in their shared profile. Choose whether to show this project’s budget, and revoke access at any time.'],
+  ]},
 ];
 
 export const currentReleaseId = history[history.length - 1].id;
