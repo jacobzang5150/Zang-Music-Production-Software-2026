@@ -70,3 +70,42 @@ test('browser uses same-origin share API without a Google credential or sign-in'
  assert.deepEqual(calls[1].path,[folder.id]);assert.equal(calls[1].token,id);
  assert.equal(artistDrivePreview(audio),'https://drive.google.com/file/d/audio-file/preview');
 });
+
+test('the existing link-sharing setting authorizes ordinary descendants without extra Google approvals',async()=>{
+ const linked={...folder,permissions:[]};
+ const inherited={...audio,parents:[folder.id],permissions:[]};
+ const limited={...sub,id:'limited-folder',inheritedPermissionsDisabled:true,permissions:[{type:'anyone',role:'reader',view:'metadata'}]};
+ const hidden={...audio,id:'limited-audio',parents:[limited.id],permissions:[]};
+ const unrelated={...audio,id:'outside',parents:['different-project'],permissions:[]};
+ const files=[linked,inherited,limited,hidden,unrelated];
+ const fetcher:typeof fetch=async(url,init)=>{
+  assert.equal(init?.method,'GET');
+  const path=new URL(String(url)).pathname;
+  if(path.endsWith('/files'))return Response.json({files:[inherited,limited,unrelated]});
+  const item=files.find(x=>path.endsWith('/'+x.id));
+  if(item&&new URL(String(url)).searchParams.get('alt')==='media')return new Response('music');
+  return item?Response.json(item):Response.json({}, {status:404});
+ };
+ const drive=new PublicArtistDrive('https://drive.google.com/drive/folders/root-folder','owner-token',fetcher,true);
+ assert.equal((await (await drive.execute(input('root'))).json() as {id:string}).id,folder.id);
+ const listing=await (await drive.execute(input('list',[folder.id]))).json() as {files:{id:string}[]};
+ assert.deepEqual(listing.files.map(x=>x.id),[audio.id]);
+ assert.equal(await (await drive.execute(input('content',[folder.id,audio.id]))).text(),'music');
+ await assert.rejects(()=>drive.execute(input('content',[folder.id,limited.id,hidden.id])),(e:unknown)=>e instanceof DriveError&&e.status===403);
+ await assert.rejects(()=>drive.execute(input('content',[folder.id,unrelated.id])),(e:unknown)=>e instanceof DriveError&&e.status===403);
+ // Turning the setting off leaves actual Google link permissions authoritative.
+ const locked=new PublicArtistDrive('https://drive.google.com/drive/folders/root-folder','owner-token',fetcher,false);
+ await assert.rejects(()=>locked.execute(input('root')),(e:unknown)=>e instanceof DriveError&&e.status===403);
+});
+
+test('browser calls the native fetch function without rebinding its receiver',async()=>{
+ // Native browser fetch rejects a receiver other than Window/undefined.
+ const nativeLike=async function(this:unknown,url:RequestInfo|URL,init?:RequestInit){
+  assert.equal(this,undefined);
+  assert.equal(url,'/api/artist-drive');
+  assert.equal(init?.method,'POST');
+  return Response.json(folder);
+ };
+ const client=new ArtistDriveApi(id,project,nativeLike);
+ assert.equal((await client.root()).id,folder.id);
+});

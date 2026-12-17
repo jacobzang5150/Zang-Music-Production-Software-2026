@@ -18,17 +18,30 @@ async function shareOwner(token:string){
  const rows=await result.json() as {owner:string}[];
  return rows[0]?.owner;
 }
+// Read only the owner's boolean link-sharing preference, never the rest of
+// the private settings. Resolve the owner exclusively from the verified share.
+async function linkSharingEnabled(owner:string){
+ const key=process.env.SUPABASE_SECRET_KEY,url=process.env.NEXT_PUBLIC_SUPABASE_URL;
+ if(!key||!url||!/^beta:[0-9a-f-]{36}$/i.test(owner))throw Error('Database unavailable');
+ const headers:Record<string,string>={apikey:key};
+ if(!key.startsWith('sb_secret_'))headers.Authorization='Bearer '+key;
+ const q=new URLSearchParams({owner:'eq.'+owner.slice(5),select:'publicFolders:settings->publicFolders',limit:'1'});
+ const result=await fetch(url+'/rest/v1/rr_profiles?'+q,{headers,cache:'no-store'});
+ if(!result.ok)throw Error('Sharing settings unavailable');
+ const rows=await result.json() as {publicFolders?:boolean}[];
+ return rows[0]?.publicFolders===true;
+}
 async function savedConnection(owner:string){
  const {GOOGLE_DRIVE_CLIENT_ID:clientId,GOOGLE_DRIVE_CLIENT_SECRET:clientSecret,GOOGLE_DRIVE_TOKEN_KEY:key}=process.env;
  if(!clientId||!clientSecret||!key)throw Error('Drive unavailable');
  const stored=await callStudioDatabase({owner,resource:'driveAuth',action:'list'});
  if(!stored.ok)throw Error('Drive connection unavailable');
  const record=(await stored.json() as {id:string;sealed:string}[]).find(r=>r.id==='connection');
- if(!record)throw new DriveError('Your producer needs to connect Google Drive in Record Room.',503);
+ if(!record)throw new DriveError('Google Drive is not connected for this project.',503);
  const refresh=await openDriveToken(key,owner,record.sealed);
  const r=await fetch('https://oauth2.googleapis.com/token',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:new URLSearchParams({client_id:clientId,client_secret:clientSecret,grant_type:'refresh_token',refresh_token:refresh}),cache:'no-store',signal:AbortSignal.timeout(20000)});
  const result=await r.json() as {access_token?:string};
- if(!r.ok||!result.access_token)throw new DriveError('Your producer needs to reconnect Google Drive in Record Room.',503);
+ if(!r.ok||!result.access_token)throw new DriveError('The project’s Google Drive connection has expired.',503);
  return result.access_token;
 }
 export async function POST(req:Request){
@@ -47,8 +60,8 @@ export async function POST(req:Request){
   if(!view||!view.project.driveUrl)return json({error:'This shared project folder is unavailable.'},404);
   const owner=await shareOwner(token);
   if(!owner)return json({error:'This shared project folder is unavailable.'},404);
-  const access=await savedConnection(owner);
-  const client=new PublicArtistDrive(view.project.driveUrl,access);
+  const [access,linkSharing]=await Promise.all([savedConnection(owner),linkSharingEnabled(owner)]);
+  const client=new PublicArtistDrive(view.project.driveUrl,access,fetch,linkSharing);
   const result=await client.execute(input.data,req.signal);
   result.headers.set('Cache-Control','private, no-store');
   result.headers.set('X-Content-Type-Options','nosniff');

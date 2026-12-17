@@ -97,7 +97,6 @@ function ArtistDriveWindow({token,project,onClose}:Props){
   </div>
   {error&&<div className="drive-error" role="alert">{error}</div>}{notice&&<p className="drive-notice" role="status">{notice}</p>}
   {accessNeeded&&<div className="artist-drive-access">
-   <p>No Google sign-in is needed. Your producer controls which project files are shared.</p>
    <button className="secondary" type="button" disabled={loading} onClick={retry}>Retry</button>
   </div>}
   {media?<div className="drive-file-preview"><div className="drive-file-heading"><div><h3>{media.file.name}</h3><span>{readableSize(media.file.size)}</span></div>

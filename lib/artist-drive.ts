@@ -15,10 +15,10 @@ export class ArtistDriveApi{
  private readonly paths=new Map<string,string[]>();
  private readonly files=new Map<string,DriveFile>();
  private readonly token:string;private readonly project:string;private readonly fetcher:typeof fetch;
- constructor(token:string,project:string,fetcher:typeof fetch=fetch){this.token=token;this.project=project;this.fetcher=fetcher}
+ constructor(token:string,project:string,fetcher:typeof fetch=(input,init)=>fetch(input,init)){this.token=token;this.project=project;this.fetcher=fetcher}
  private async request(action:ArtistDriveRequest['action'],path?:string[],pageToken?:string,signal?:AbortSignal){
   let result:Response;
-  try{result=await this.fetcher('/api/artist-drive',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({token:this.token,project:this.project,action,path,pageToken}),signal,cache:'no-store',credentials:'omit'})}
+  try{const fetcher=this.fetcher;result=await fetcher('/api/artist-drive',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({token:this.token,project:this.project,action,path,pageToken}),signal,cache:'no-store',credentials:'omit'})}
   catch(e){if(signal?.aborted)throw e;throw new DriveError('Could not reach Record Room. Please retry.',503)}
   if(!result.ok){const body=await result.json().catch(()=>null) as {error?:string}|null;throw new DriveError(body?.error||'Google Drive could not load this item.',result.status)}
   return result;

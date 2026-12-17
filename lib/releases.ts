@@ -178,6 +178,9 @@ const history: Release[] = [
   {id: '2026-12-17-artist-drive-no-login', notes: [
     ['Projects', 'client-sharing', 'Share a live, read-only project link with a personalized message preview. Artist view includes ongoing and past projects and a Record Room Drive browser for link-shared files without a Google sign-in. Choose whether to show the budget and revoke access at any time.'],
   ]},
+  {id: '2026-12-17-artist-drive-automatic-access', notes: [
+    ['Projects', 'client-sharing', 'Share a live, read-only project link with a personalized message preview. Artist view includes ongoing and past projects and a Record Room Drive browser that automatically uses the producer’s link-sharing setting, without a Google sign-in or extra approval. Choose whether to show the budget and revoke access at any time.'],
+  ]},
 ];
 
 export const currentReleaseId = history[history.length - 1].id;
