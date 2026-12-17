@@ -58,5 +58,8 @@ test('client directory distinguishes delivered history without exposing payment 
  assert.equal(past.length,1);
  assert.equal(past[0].id,'past');
  assert(!JSON.stringify(view).includes('PRIVATE_PAYMENT'));
- assert(shareOptionsSchema.safeParse({id:'one',includeOther:true,showBudget:false,includePast:true}).success);
+ assert(shareOptionsSchema.safeParse({id:'one',includeOther:true,showBudget:false}).success);
+ const pastOnly=projectShareView({...grant,includeOther:false,canBrowseClient:true});
+ assert.equal(pastOnly.canBrowseClient,true);
+ assert.equal(pastOnly.includeOther,false);
 });

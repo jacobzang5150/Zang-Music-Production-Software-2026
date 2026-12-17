@@ -38,7 +38,7 @@ export default async function SharedProjectPage({params,searchParams}:SharePageP
  try{view=await readShare(token,typeof query.project==='string'?query.project:undefined)}catch{unavailable=true}
  if(!view)return <main className="client-share-page"><div className="client-share-header"><img src="/record-room.webp" alt="Record Room"/></div><div className="client-share-empty"><h1>{unavailable?'Project temporarily unavailable':'This shared link is unavailable'}</h1><p>{unavailable?'Please try again shortly.':'Ask your producer for an updated link.'}</p></div></main>;
  const p=view.project,base='/share/'+token;
- const directory=query.client==='1'&&view.includeOther;
+ const directory=query.client==='1'&&view.canBrowseClient;
  const projectHref=(id:string)=>base+'?project='+encodeURIComponent(id);
  const groups=groupSharedProjects(view.projects);
  const groupList=(title:string,projects:ProjectShareView['projects'])=>projects.length>0&&<section className="client-project-directory"><h2>{title}</h2>{projects.map(project=><a className="client-project-item" href={projectHref(project.id)} key={project.id}><span><strong>{project.name}</strong><small>{project.type}{project.delivered?' · Delivered':''}</small></span><ChevronRight size={20}/></a>)}</section>;
@@ -47,7 +47,7 @@ export default async function SharedProjectPage({params,searchParams}:SharePageP
   <div className="client-share-header"><img src="/record-room.webp" alt="Record Room"/><span>Client view</span></div>
   {directory?<><a className="client-back" href={projectHref(p.id)}><ArrowLeft size={17}/> Back to project</a><h1>{p.client}</h1>{groupList("Ongoing projects",groups.ongoing)}{groupList("Past projects",groups.past)}</>:
   <>
-   <div className="client-project-heading"><div><div className="client-eyebrow">{p.type}{p.delivered?' · Delivered':''}</div><h1>{view.includeOther?<a href={projectHref(p.id)+'&client=1'}>{p.client}<ChevronRight size={22} aria-hidden="true"/></a>:p.client}</h1><p>{p.name}</p></div>
+   <div className="client-project-heading"><div><div className="client-eyebrow">{p.type}{p.delivered?' · Delivered':''}</div><h1>{view.canBrowseClient?<a href={projectHref(p.id)+'&client=1'}>{p.client}<ChevronRight size={22} aria-hidden="true"/></a>:p.client}</h1><p>{p.name}</p></div>
     {p.driveUrl&&<a className="client-drive" href={p.driveUrl} target="_blank" rel="noopener noreferrer"><FolderOpen size={19}/> Google Drive <ArrowUpRight size={16}/></a>}</div>
    <div className="client-overall"><div><span>Project progress</span><strong>{pct(p.progress)}</strong></div><Meter value={p.progress}/></div>
    <section className="client-songs"><h2>Completion stages</h2>

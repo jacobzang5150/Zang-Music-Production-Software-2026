@@ -11,28 +11,26 @@ begin
  insert into public.studio_projects(owner,id,data) values
  (studio,'root','{"id":"root","name":"Main","client":"Artist","clientId":"client-a","type":"Single"}'),
  (studio,'same','{"id":"same","name":"Other","client":"Artist","clientId":"client-a","type":"EP"}'),
- (studio,'different','{"id":"different","name":"Private","client":"Artist","clientId":"client-b","type":"Single"}'),
+ (studio,'different','{"id":"different","name":"Private","client":"Artist","clientId":"client-b","type":"Single","deliveredAt":"2026-12-01T00:00:00Z"}'),
  (studio,'delivered','{"id":"delivered","name":"Delivered","client":"Artist","clientId":"client-a","type":"Single","deliveredAt":"2026-12-01T00:00:00Z"}'),
- (other_studio,'foreign','{"id":"foreign","name":"Other owner","client":"Artist","clientId":"client-a","type":"Single"}');
+ (other_studio,'foreign','{"id":"foreign","name":"Other owner","client":"Artist","clientId":"client-a","type":"Single","deliveredAt":"2026-12-01T00:00:00Z"}');
  insert into public.studio_budgets(owner,id,data) values(studio,'root','{"id":"root","sheets":[]}'::jsonb);
  if public.studio_read_project_share(grant_token,null) is not null then raise exception 'unissued token resolved'; end if;
  if public.studio_manage_project_share(other_studio,'root','save',replacement_token,true,true) is not null then raise exception 'other owner created share'; end if;
  result:=public.studio_manage_project_share(studio,'root','save',grant_token,true,false);
  if result->'share'->>'token' is distinct from grant_token then raise exception 'failed to create grant'; end if;
  result:=public.studio_read_project_share(grant_token,null);
- if jsonb_array_length(result->'projects')<>2 or result->'budget'<>'null'::jsonb then raise exception 'incorrect visibility / budget private'; end if;
- if public.studio_read_project_share(grant_token,'different') is not null or public.studio_read_project_share(grant_token,'foreign') is not null or public.studio_read_project_share(grant_token,'delivered') is not null then raise exception 'scope leak'; end if;
- -- Expanding prior links to delivered projects is an explicit owner opt-in.
+ if jsonb_array_length(result->'projects')<>3 or result->'budget'<>'null'::jsonb then raise exception 'incorrect visibility / budget private'; end if;
+ if public.studio_read_project_share(grant_token,'different') is not null or public.studio_read_project_share(grant_token,'foreign') is not null then raise exception 'scope leak'; end if;
+ -- Past projects are available for established links regardless of the old flag.
+ if public.studio_read_project_share(grant_token,'delivered') is null then raise exception 'past project missing on existing link'; end if;
  result:=public.studio_manage_project_share_v2(studio,'root','read');
- if result->'share'->'includePast' is distinct from 'false'::jsonb then raise exception 'old link gained access'; end if;
- result:=public.studio_manage_project_share_v2(studio,'root','save',replacement_token,true,false,true);
- if result->'share'->>'token' is distinct from grant_token or result->'share'->'includePast' is distinct from 'true'::jsonb then raise exception 'past selection not saved'; end if;
+ if result->'share'->'includePast' is distinct from 'false'::jsonb then raise exception 'legacy fixture unexpected'; end if;
+ perform public.studio_manage_project_share_v2(studio,'root','save',replacement_token,false,false,false);
  result:=public.studio_read_project_share(grant_token,null);
- if jsonb_array_length(result->'projects')<>3 or not(result->'projects' @> '[{"id":"delivered","delivered":true}]'::jsonb) then raise exception 'past project missing'; end if;
+ if jsonb_array_length(result->'projects')<>2 or result->'canBrowseClient' is distinct from 'true'::jsonb or not(result->'projects' @> '[{"id":"delivered","delivered":true}]'::jsonb) then raise exception 'past-only client directory incorrect'; end if;
  if public.studio_read_project_share(grant_token,'delivered') is null or public.studio_read_project_share(grant_token,'delivered')->'budget' is distinct from 'null'::jsonb then raise exception 'past project scope incorrect'; end if;
- if public.studio_read_project_share(grant_token,'different') is not null or public.studio_read_project_share(grant_token,'foreign') is not null then raise exception 'past scope leak'; end if;
- perform public.studio_manage_project_share_v2(studio,'root','save',replacement_token,true,false,false);
- if public.studio_read_project_share(grant_token,'delivered') is not null then raise exception 'past visible after opt-out'; end if;
+ if public.studio_read_project_share(grant_token,'same') is not null or public.studio_read_project_share(grant_token,'different') is not null or public.studio_read_project_share(grant_token,'foreign') is not null then raise exception 'scope leak'; end if;
  if has_function_privilege('anon','public.studio_manage_project_share_v2(text,text,text,text,boolean,boolean,boolean)','execute') or has_function_privilege('authenticated','public.studio_manage_project_share_v2(text,text,text,text,boolean,boolean,boolean)','execute') then raise exception 'new RPC publicly accessible'; end if;
  result:=public.studio_manage_project_share(studio,'root','save',replacement_token,true,true);
  if result->'share'->>'token' is distinct from grant_token then raise exception 'link changed unexpectedly'; end if;

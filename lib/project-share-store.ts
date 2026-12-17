@@ -12,10 +12,10 @@ async function rpc<T>(name:string,body:Record<string,unknown>):Promise<T>{
  if(!response.ok)throw Error('Could not access project sharing');
  return await response.json() as T;
 }
-export async function manageShare(owner:string,id:string,action:'read'|'save'|'revoke',options?:{includeOther:boolean;showBudget:boolean;includePast:boolean}){
+export async function manageShare(owner:string,id:string,action:'read'|'save'|'revoke',options?:{includeOther:boolean;showBudget:boolean}){
  return rpc<OwnerShare|null>('studio_manage_project_share_v2',{
   p_owner:owner,p_project:id,p_action:action,p_token:action==='save'?randomBytes(32).toString('hex'):null,
-  p_include_other:options?.includeOther??false,p_show_budget:options?.showBudget??false,p_include_past:options?.includePast??false
+  p_include_other:options?.includeOther??false,p_show_budget:options?.showBudget??false,p_include_past:true
  });
 }
 export const readShare=cache(async function(token:string,id?:string){
