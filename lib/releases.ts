@@ -148,6 +148,9 @@ const history: Release[] = [
   {id: '2026-12-14-notification-cards', notes: [
     ['Notifications', 'cards', 'Notifications appear above workspace cards and follow your preference for showing the client or project name first.'],
   ]},
+  {id: '2026-12-16-drive-folder-cleanup', notes: [
+    ['Google Drive', 'folder-cleanup', 'Deleted Drive folders stay deleted without setup warnings. Automatic folder setup, sharing and name sync stop once a project is delivered and paid.'],
+  ]},
 ];
 
 export const currentReleaseId = history[history.length - 1].id;

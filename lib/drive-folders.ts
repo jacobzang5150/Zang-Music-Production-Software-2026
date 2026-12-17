@@ -1,9 +1,23 @@
 import {DriveApi,DriveError,DRIVE_FOLDER,DRIVE_FIELDS,parseDriveLink,type DriveFile} from './drive-files.ts';
 import type {FolderReservation} from './drive-folders-schema.ts';
 export const normalizeFolderName=(name:string)=>name.trim().normalize('NFKC').toLowerCase();
+export function missingDriveFolder(error:unknown){
+ return error instanceof DriveError&&error.status===404;
+}
+type FolderProject={deliverablesUrl?:string;deliveredAt?:string|null;paymentReceivedAt?:string|null;driveSharingProcessedUrl?:string};
+export function shouldSyncDrive(project:FolderProject){return !(project.deliveredAt&&project.paymentReceivedAt)}
+// Only retry creation for IDs this browser reserved but has never seen in Drive.
+const pendingIds=new Set<string>();
+function creationPending(id:string){
+ try{return pendingIds.has(id)||localStorage.getItem('rr-drive-pending:'+id)==='1'}catch{return pendingIds.has(id)}
+}
+function markPending(id:string,pending:boolean){
+ if(pending)pendingIds.add(id);else pendingIds.delete(id);
+ try{if(pending)localStorage.setItem('rr-drive-pending:'+id,'1');else localStorage.removeItem('rr-drive-pending:'+id)}catch{/* In-memory retries still work. */}
+}
 // The saved link is the durable completion marker, including links created before this rule.
-export function needsDriveFolderSetup(project:{deliverablesUrl?:string}){return !project.deliverablesUrl?.trim()}
-export function needsDriveLinkSharing(project:{deliverablesUrl?:string;driveSharingProcessedUrl?:string}){return !!project.deliverablesUrl&&!!parseDriveLink(project.deliverablesUrl)&&project.driveSharingProcessedUrl!==project.deliverablesUrl}
+export function needsDriveFolderSetup(project:FolderProject){return shouldSyncDrive(project)&&!project.deliverablesUrl?.trim()}
+export function needsDriveLinkSharing(project:FolderProject){return shouldSyncDrive(project)&&!!project.deliverablesUrl&&!!parseDriveLink(project.deliverablesUrl)&&project.driveSharingProcessedUrl!==project.deliverablesUrl}
 const quote=(value:string)=>value.replace(/['\\]/g,'\\$&');
 export async function folderKey(account:string,key:string){const bytes=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(JSON.stringify([account,key])));return Array.from(new Uint8Array(bytes),b=>b.toString(16).padStart(2,'0')).join('')}
 export async function folderRequest<T>(method:string,body?:unknown):Promise<T>{
@@ -78,13 +92,15 @@ export class DriveFolderSetup{
    const existing=await this.find(name,parent)||(client?await this.find(name,this.root):undefined);
    const generated=existing?existing.id:((await (await this.api.request('files/generateIds?count=1&space=drive&type=files')).json()) as {ids:string[]}).ids[0];
    if(!generated)throw new Error('Google could not reserve a folder ID. Please retry.');
+   if(!existing)markPending(generated,true);
    reservation=await folderRequest<FolderReservation>('PUT',{id,account:this.account,folderId:generated,parent:existing?.parents?.[0]||parent,name,mayCreate:!existing});
+   if(generated!==reservation.folderId&&!existing)markPending(generated,false);
    this.records.set(id,reservation);
   }
   let file=this.verified.get(reservation.folderId);
   if(!file){
    try{file=await this.api.get(reservation.folderId)}catch(e){
-    if(!(e instanceof DriveError)||e.status!==404||!reservation.mayCreate)throw e;
+    if(!(e instanceof DriveError)||e.status!==404||!reservation.mayCreate||!creationPending(reservation.folderId))throw e;
     try{
      file=await (await this.api.request('files?supportsAllDrives=true&fields='+encodeURIComponent(DRIVE_FIELDS),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({id:reservation.folderId,name:reservation.name,mimeType:DRIVE_FOLDER,parents:[reservation.parent],appProperties:{sessionFolder:id}})})).json() as DriveFile;
     }catch(createError){
@@ -93,7 +109,8 @@ export class DriveFolderSetup{
      file=await this.api.get(reservation.folderId);
     }
    }
-   if(file.trashed)throw new Error(`“${file.name}” is in Drive Trash. Restore it, then retry folder setup.`);
+   markPending(reservation.folderId,false);
+   if(file.trashed)throw new DriveError('Folder is in Drive Trash.',404);
    if(file.mimeType!==DRIVE_FOLDER||file.capabilities?.canAddChildren===false)throw new Error(`Cannot add files to “${file.name}”. Check this folder’s Drive permissions.`);
    if(!client&&!file.parents?.includes(parent))throw new Error(`“${file.name}” was moved out of its client/project folder. Move it back, then retry.`);
    this.verified.set(file.id,file);
@@ -122,7 +139,10 @@ export class DriveFolderSetup{
  async project(project:{id:string;client:string;name:string}){
   const client=await this.client(project.client);
   const folder=await this.ensure('project:'+project.id,project.name.trim(),client.file.id);
-  for(const name of this.folderNames)await this.ensure('child:'+folder.file.id+':'+name,name,folder.file.id);
+  for(const name of this.folderNames){
+   try{await this.ensure('child:'+folder.file.id+':'+name,name,folder.file.id)}
+   catch(error){if(!missingDriveFolder(error))throw error}
+  }
   return folder;
  }
 }

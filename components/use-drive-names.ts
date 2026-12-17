@@ -2,14 +2,14 @@
 import {useEffect,useRef,useState} from 'react';
 import {DriveApi,DriveError,DRIVE_FOLDER,parseDriveLink} from '@/lib/drive-files';
 import {currentDriveToken,forgetDriveToken,restoreDriveConnection} from '@/lib/google-drive-browser';
-import {DriveFolderSetup} from '@/lib/drive-folders';
+import {DriveFolderSetup,shouldSyncDrive} from '@/lib/drive-folders';
 import type {Project} from '@/lib/projects';
 type Saved=Project&{revision:number};
 export function useDriveNames(projects:Saved[],paused:boolean,onSaved:(p:Saved)=>void){
  const state=useRef({paused,onSaved});state.current={paused,onSaved};
  const working=useRef(false),alive=useRef(true),requested=useRef(0);
  const [tick,setTick]=useState(0),[error,setError]=useState('');
- const signature=JSON.stringify(projects.map(p=>[p.id,p.client,p.clientId,p.driveClientPending,p.name,p.deliverablesUrl,p.driveNamePending,p.driveNameSynced]));
+ const signature=JSON.stringify(projects.filter(shouldSyncDrive).map(p=>[p.id,p.client,p.clientId,p.driveClientPending,p.name,p.deliverablesUrl,p.driveNamePending,p.driveNameSynced]));
  useEffect(()=>{
   alive.current=true;const wake=()=>{if(document.visibilityState==='visible')setTick(n=>n+1)};
   const interval=setInterval(wake,15000);
@@ -26,7 +26,7 @@ export function useDriveNames(projects:Saved[],paused:boolean,onSaved:(p:Saved)=
     // Read fresh records before changing Drive, including edits made in another tab.
     const response=await fetch('/api/projects',{cache:'no-store'});if(!response.ok)throw new Error('Could not check project folder names.');
     const latest=await response.json() as Saved[];const api=new DriveApi(token);const failures:string[]=[];let folders:DriveFolderSetup|null=null;
-    for(const p of latest.sort((a,b)=>Number(!!(b.driveNamePending||b.driveClientPending))-Number(!!(a.driveNamePending||a.driveClientPending)))){
+    for(const p of latest.filter(shouldSyncDrive).sort((a,b)=>Number(!!(b.driveNamePending||b.driveClientPending))-Number(!!(a.driveNamePending||a.driveClientPending)))){
      if(!valid())break;
      const link=parseDriveLink(p.deliverablesUrl||'');if(!link)continue;
      if(link.resourceKey)api.keys.set(link.id,link.resourceKey);

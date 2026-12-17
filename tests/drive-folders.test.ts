@@ -147,3 +147,33 @@ test('similar names, same-name files and same-name folders elsewhere do not supp
   assert(!['case','space','file','elsewhere'].includes(result.file.id));assert.equal(f.creates,4);
  }finally{globalThis.fetch=real}
 });
+
+test('completed projects skip automatic setup and sharing even with no processed link',async()=>{
+ const {shouldSyncDrive,needsDriveLinkSharing}=await import('../lib/drive-folders.ts');
+ const done={deliveredAt:'2026-12-12',paymentReceivedAt:'2026-12-13'};
+ assert(!shouldSyncDrive(done));
+ assert(!needsDriveFolderSetup(done));
+ assert(!needsDriveLinkSharing({...done,deliverablesUrl:'https://drive.google.com/drive/folders/album'}));
+ assert(shouldSyncDrive({...done,paymentReceivedAt:null}));
+});
+test('removed folders stay removed across reconnects and access errors remain visible',async()=>{
+ const real=globalThis.fetch,f=fixture();globalThis.fetch=f.fetchMock;
+ const {missingDriveFolder}=await import('../lib/drive-folders.ts');
+ const {DriveError}=await import('../lib/drive-files.ts');
+ try{
+  const p={id:'a',client:'Artist',name:'Album'};
+  const result=await (await manager()).project(p);
+  const count=f.creates;
+  const child=[...f.files.values()].find(file=>file.name==='EDITS')!;
+  f.files.delete(child.id);
+  await (await manager()).project(p);
+  assert(!f.files.has(child.id));
+  const folder=f.files.get(result.file.id)!;
+  folder.trashed=true;
+  await assert.rejects((await manager()).project(p),missingDriveFolder);
+  f.files.delete(result.file.id);
+  await assert.rejects((await manager()).project(p),missingDriveFolder);
+  assert.equal(f.creates,count);
+  for(const code of [401,403,429,503])assert(!missingDriveFolder(new DriveError('error',code)));
+ }finally{globalThis.fetch=real}
+});

@@ -2,19 +2,20 @@
 import {useEffect,useRef,useState} from 'react';
 import {shareProjectClientFolder} from '@/lib/drive-client-sharing';
 import {DriveApi,DriveError,parseDriveLink} from '@/lib/drive-files';
-import {DriveFolderSetup,folderRequest,needsDriveFolderSetup,needsDriveLinkSharing} from '@/lib/drive-folders';
+import {DriveFolderSetup,missingDriveFolder,shouldSyncDrive,folderRequest,needsDriveFolderSetup,needsDriveLinkSharing} from '@/lib/drive-folders';
 import {currentDriveToken,forgetDriveToken,keepDriveConnected,restoreDriveConnection} from '@/lib/google-drive-browser';
 import type {Project} from '@/lib/projects';
 type SavedProject=Project&{revision:number};
 const signature=(p:SavedProject)=>JSON.stringify([p.id,p.client,p.name,!!p.driveClientPending,p.deliverablesUrl||'',p.driveSharingProcessedUrl||'']);
-const needsWork=(p:SavedProject,share:boolean)=>needsDriveFolderSetup(p)||(share&&!!parseDriveLink(p.deliverablesUrl||''));
+const needsWork=(p:SavedProject,share:boolean)=>shouldSyncDrive(p)&&(needsDriveFolderSetup(p)||(share&&!!parseDriveLink(p.deliverablesUrl||'')));
 export function useDriveFolders(projects:SavedProject[],paused:boolean,onSaved:(p:SavedProject)=>void,folderNames:string[],share:boolean){
- const [token,setToken]=useState<string|null>(null),[running,setRunning]=useState(false),[errors,setErrors]=useState<string[]>([]),[epoch,setEpoch]=useState(0);
+ const [token,setToken]=useState<string|null>(null),[running,setRunning]=useState(false),[errors,setErrors]=useState<{key?:string;message:string}[]>([]),[epoch,setEpoch]=useState(0);
  const state=useRef({projects,paused,onSaved,share});state.current={projects,paused,onSaved,share};
  const working=useRef(false),alive=useRef(true),completed=useRef(new Set<string>()),failed=useRef(new Set<string>()),setup=useRef<DriveFolderSetup|null>(null),sharedClients=useRef(new Set<string>());
  useEffect(()=>{setup.current=null;completed.current.clear();failed.current.clear();setEpoch(n=>n+1)},[folderNames,share]);
  useEffect(()=>{alive.current=true;const auth=()=>{setToken(currentDriveToken());completed.current.clear();failed.current.clear();setup.current=null;sharedClients.current.clear();setErrors([])};auth();window.addEventListener('session-drive-auth',auth);const stop=keepDriveConnected();return()=>{stop();alive.current=false;window.removeEventListener('session-drive-auth',auth)}},[]);
- useEffect(()=>{if(!token)return;let live=true;const manager=new DriveFolderSetup(new DriveApi(token));void manager.initialize().then(()=>{if(live)return manager.organize()}).catch(e=>{if(live)setErrors(prev=>[...prev,(e as Error).message])});return()=>{live=false}},[token]);
+ const active=projects.some(shouldSyncDrive);
+ useEffect(()=>{if(!token||!active)return;let live=true;const manager=new DriveFolderSetup(new DriveApi(token));void manager.initialize().then(()=>{if(live)return manager.organize()}).catch(e=>{if(live&&!missingDriveFolder(e))setErrors(prev=>[...prev,{message:(e as Error).message}])});return()=>{live=false}},[token,active]);
  useEffect(()=>{
   if(!token||paused||working.current)return;
   const pending=projects.some(p=>needsWork(p,state.current.share)&&!completed.current.has(signature(p))&&!failed.current.has(signature(p)));if(!pending)return;
@@ -35,7 +36,7 @@ export function useDriveFolders(projects:SavedProject[],paused:boolean,onSaved:(
        state.current.onSaved(saved);
       }
       if(state.current.share&&needsDriveLinkSharing(saved)){
-       await new DriveApi(token).shareFolderByLink(saved.deliverablesUrl!);
+       if(!await new DriveApi(token).shareFolderByLink(saved.deliverablesUrl!)){completed.current.add(before);completed.current.add(signature(saved));continue}
        if(!alive.current||currentDriveToken()!==token||state.current.paused)break;
        const response=await fetch('/api/projects',{method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify({id:saved.id,url:saved.deliverablesUrl})});
        const result=await response.json() as SavedProject&{error?:string};if(!response.ok)throw new Error(result.error||'Could not save the link-sharing status.');saved=result;state.current.onSaved(saved);
@@ -45,13 +46,15 @@ export function useDriveFolders(projects:SavedProject[],paused:boolean,onSaved:(
       completed.current.add(before);completed.current.add(signature(saved));
      }catch(e){
       if(e instanceof DriveError&&e.status===401){forgetDriveToken();void restoreDriveConnection();break}
-      failed.current.add(before);setErrors(prev=>[...prev,`${project.client} / ${project.name}: ${(e as Error).message}`]);
+      if(missingDriveFolder(e)){completed.current.add(before);continue}
+      failed.current.add(before);setErrors(prev=>[...prev,{key:before,message:`${project.client} / ${project.name}: ${(e as Error).message}`}]);
      }
     }
-   }catch(e){if(e instanceof DriveError&&e.status===401)forgetDriveToken();else{for(const p of state.current.projects)failed.current.add(signature(p));setErrors([(e as Error).message])}}
+   }catch(e){if(e instanceof DriveError&&e.status===401)forgetDriveToken();else{for(const p of state.current.projects)failed.current.add(signature(p));setErrors([{message:(e as Error).message}])}}
    finally{working.current=false;if(alive.current){setRunning(false);setEpoch(n=>n+1)}}
   })();
  },[token,projects,paused,epoch]);
  function retry(){failed.current.clear();setup.current=null;sharedClients.current.clear();setErrors([]);setEpoch(n=>n+1)}
- return {connected:!!token,running,errors,retry};
+ const visible=errors.filter(({key})=>!key||projects.some(p=>shouldSyncDrive(p)&&signature(p)===key)).map(e=>e.message);
+ return {connected:!!token,running,errors:visible,retry};
 }
