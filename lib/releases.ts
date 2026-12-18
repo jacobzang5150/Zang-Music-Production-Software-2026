@@ -190,6 +190,9 @@ const history: Release[] = [
   {id: '2026-12-17-artist-email-card-width', notes: [
     ['Projects', 'artist-email-notifications', 'Artists can subscribe to optional email updates directly from the top of Artist View, above project progress, with a wider notification form on desktop. No email verification is required; Record Room sends an update when stages or substages are checked off, and artists can unsubscribe at any time.'],
   ]},
+  {id: '2026-12-18-account-usage-dashboard', notes: [
+    ['Workspace', 'account-usage', 'Record Room now records basic daily workspace visits and feature usage to improve the app. A read-only owner dashboard shows aggregate account statistics, without project content or private client details.'],
+  ]},
 ];
 
 export const currentReleaseId = history[history.length - 1].id;

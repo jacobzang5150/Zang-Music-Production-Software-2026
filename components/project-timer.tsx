@@ -1,5 +1,6 @@
 'use client';
 
+import {recordUsage} from '@/lib/usage-browser';
 import {useEffect, useRef, useState} from 'react';
 import {Timer, X} from 'lucide-react';
 import {elapsedTime, formatElapsed, type TimerState} from '@/lib/project-timer';
@@ -28,6 +29,8 @@ export default function ProjectTimer({name, timer = initial, requested, onOpened
     if (!dialog.current?.open) dialog.current?.showModal();
     onOpened();
   }, [requested, onOpened]);
+
+  useEffect(()=>{if(open)recordUsage('timer')},[open]);
 
   useEffect(() => {
     if (!open || !running) return;

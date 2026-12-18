@@ -1,4 +1,5 @@
 'use client';
+import {recordUsage} from '@/lib/usage-browser';
 import {writes} from '@/lib/background';
 import DriveStorage from './drive-storage';
 import {useStudio} from './record-room';
@@ -19,6 +20,7 @@ type Media={file:DriveFile;url?:string;text?:string};
 export default function DriveWindow({url,onClose,onLinkChange,managed=false,clientDirectory=false,syncRunning,syncError,onRetry}:{url:string;onClose:()=>void;onLinkChange:(url:string)=>Promise<boolean>;managed?:boolean;clientDirectory?:boolean;syncRunning?:boolean;syncError?:string;onRetry?:()=>void}){
  const {settings}=useStudio();
  const [config,setConfig]=useState<DriveConfig|null>(null),[configLoading,setConfigLoading]=useState(true);
+ useEffect(()=>{recordUsage('drive')},[]);
  const [token,setToken]=useState<string|null>(()=>currentDriveToken()),[connecting,setConnecting]=useState(false),[restoring,setRestoring]=useState(!currentDriveToken());
  const [files,setFiles]=useState<DriveFile[]>([]),[trail,setTrail]=useState<DriveFile[]>([]),[nextPage,setNextPage]=useState<string>();
  const [missingFolder,setMissingFolder]=useState(false);

@@ -1,4 +1,5 @@
 'use client';
+import {recordUsage} from '@/lib/usage-browser';
 import {useProjectTemplates} from '@/components/use-project-templates';
 import DriveUploadProgress from '@/components/drive-upload-progress';
 import {useWorkspaceNavigation} from '@/components/use-workspace-navigation';
@@ -63,6 +64,7 @@ const {view,selected,navigate:changeRoute}=useWorkspaceNavigation(()=>{
  if(draft&&!confirm('Discard unsaved form changes and leave this page?'))return false;
  setDraft(null);return true;
 });
+useEffect(()=>{recordUsage(({'Projects':'home','Work queue':'queue','Leads':'clients','Graphs':'graphs'} as const)[view])},[view]);
 function navigate(next:WorkspaceRoute,replace=false){if(clientDirty&&(next.view!==view||next.selected!==selected)&&!confirm('Discard unsaved client details and leave this page?'))return;if(next.selected!==selected||next.view!==view)flushNotes();setClientDirty(false);changeRoute(next,replace)}
 useEffect(()=>{if(!draft&&!notesDirty&&!clientDirty)return;const warn=(event:BeforeUnloadEvent)=>{event.preventDefault();event.returnValue=''};window.addEventListener('beforeunload',warn);return()=>window.removeEventListener('beforeunload',warn)},[!!draft,notesDirty,clientDirty]);
 async function reload(){if(writes.pending('project:'))return;const seq=++generation.current;setError('');try{const r=await fetch('/api/projects');if(!r.ok)throw new Error(r.status===401?'Please sign in to access your studio.':'Could not load projects. Try again.');const rows=await r.json() as (RecordProject & {timerVersion?:number})[];if(seq!==generation.current)return;for(const row of rows)if(row.timer && row.timerVersion)timers.observe(row.id,{timer:row.timer,version:row.timerVersion});setProjects(rows);}catch(e){setError((e as Error).message)}finally{setLoaded(true)}}useEffect(()=>{reload();const refresh=()=>{if(document.visibilityState==='visible'&&!editing.current)reload()};document.addEventListener('visibilitychange',refresh);return()=>document.removeEventListener('visibilitychange',refresh)},[]);

@@ -1,4 +1,5 @@
 'use client';
+import {recordUsage} from '@/lib/usage-browser';
 import {useEffect,useRef,useState} from 'react';
 import {Share2,X,Copy,ExternalLink,Check} from 'lucide-react';
 import type {OwnerShare,ShareSettings} from '@/lib/project-share';
@@ -48,7 +49,7 @@ export default function ProjectShare({project}:{project:{id:string;name:string;c
   catch{setError('Select and copy the link from the box below.')}
  }
  return <>
-  <button type="button" className="project-edit-icon project-share-button" title="Share project" aria-label="Share project" onClick={()=>{setError('');setReady(false);setOpen(true)}}><Share2 size={20}/></button>
+  <button type="button" className="project-edit-icon project-share-button" title="Share project" aria-label="Share project" onClick={()=>{recordUsage('sharing');setError('');setReady(false);setOpen(true)}}><Share2 size={20}/></button>
   {open&&<dialog ref={dialog} className="project-share-dialog" aria-labelledby="project-share-heading" onCancel={e=>{e.preventDefault();close()}}>
    <header><div><h2 id="project-share-heading">Share project</h2><p>{project.client} · {project.name}</p></div><button type="button" className="share-close" aria-label="Close sharing" onClick={close}><X size={21}/></button></header>
    {error&&<div role="alert" className="error">{error}</div>}
