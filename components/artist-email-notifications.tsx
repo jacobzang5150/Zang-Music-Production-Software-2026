@@ -14,6 +14,6 @@ export default function ArtistEmailNotifications({token,project}:{token:string;p
   finally{setSending(false)}
  }
  return <section className="artist-email-card"><div className="artist-email-copy"><Mail size={19} aria-hidden="true"/><div><h2>Email notifications</h2><p>Get an email when a stage or substage is completed on this project.</p></div></div>
- <form onSubmit={submit} className="artist-email-form"><label className="artist-email-label" htmlFor="artist-email">Email address</label><input id="artist-email" type="email" autoComplete="email" placeholder="Your email address" required value={email} maxLength={254} onChange={e=>setEmail(e.target.value)}/><button type="submit" disabled={sending}>{sending?'Requesting…':'Notify me'}</button></form>
+ <form onSubmit={submit} className="artist-email-form"><label className="artist-email-label" htmlFor="artist-email">Email address</label><input id="artist-email" type="email" autoComplete="email" placeholder="Your email address" required value={email} maxLength={254} onChange={e=>setEmail(e.target.value)}/><button type="submit" disabled={sending}>{sending?'Subscribing…':'Subscribe'}</button></form>
  {message&&<p role={error?'alert':'status'} className="artist-email-status">{message}</p>}</section>;
 }

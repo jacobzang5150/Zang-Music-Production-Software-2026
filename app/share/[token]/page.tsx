@@ -50,13 +50,13 @@ export default async function SharedProjectPage({params,searchParams}:SharePageP
   <div className="client-share-header"><img src="/record-room.webp" alt="Record Room"/><span>Artist view</span></div>
   {directory?<><a className="client-back" href={projectHref(p.id)}><ArrowLeft size={17}/> Back to project</a><h1>{p.client}</h1>{groupList("Ongoing projects",groups.ongoing)}{groupList("Past projects",groups.past)}</>:
   <>
-   <div className="client-project-heading"><div><div className="client-eyebrow">{p.type}{p.delivered?' · Delivered':''}</div><h1>{view.canBrowseClient?<a href={projectHref(p.id)+'&client=1'}>{p.client}<ChevronRight size={22} aria-hidden="true"/></a>:p.client}</h1><p>{p.name}</p></div>
+   <div className="client-project-heading"><div className="client-project-title"><div className="client-eyebrow">{p.type}{p.delivered?' · Delivered':''}</div><h1>{view.canBrowseClient?<a href={projectHref(p.id)+'&client=1'}>{p.client}<ChevronRight size={22} aria-hidden="true"/></a>:p.client}</h1><p>{p.name}</p></div>
+    {artistNotificationsAvailable()&&<ArtistEmailNotifications key={p.id} token={token} project={p.id}/>}
     {p.driveUrl&&<ArtistDrive key={p.id} token={token} project={p.id}/>}</div>
    <div className="client-overall"><div><span>Project progress</span><strong>{pct(p.progress)}</strong></div><Meter value={p.progress}/></div>
    <section className="client-songs"><h2>Completion stages</h2>
     <div className="client-song-grid">{p.songs.map(song=><article className="client-song" key={song.id}><div className="client-song-heading"><h3>{song.name}</h3><span>{pct(song.progress)}</span></div><Meter value={song.progress}/><div className="client-stages">{song.stages.map(stage=><div key={stage.id}><div className={'client-stage'+(stage.checked?' checked':'')}><Checkmark checked={stage.checked}/><span>{stage.name}</span></div>{stage.substages.map(child=><div key={child.id} className={'client-stage client-substage'+(child.checked?' checked':'')}><Checkmark checked={child.checked}/><span>{child.name}</span></div>)}</div>)}</div></article>)}</div>
    </section>
-   {artistNotificationsAvailable()&&<ArtistEmailNotifications key={p.id} token={token} project={p.id}/>}
    <SharedBudget view={view}/>
   </>}
  </main>;

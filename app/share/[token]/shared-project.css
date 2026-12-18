@@ -7,8 +7,10 @@
 .client-share-page h1 a:hover{text-decoration:underline;text-underline-offset:5px}
 .client-share-page h1 svg{flex-shrink:0;color:var(--muted)}
 .client-share-page h2{font-size:20px;margin:0 0 16px}
-.client-project-heading{display:flex;align-items:flex-end;justify-content:space-between;gap:20px;flex-wrap:wrap}
-.client-project-heading p{font-size:18px;color:var(--muted);margin:9px 0 0;overflow-wrap:anywhere}
+.client-project-heading{display:flex;align-items:center;justify-content:space-between;gap:20px;flex-wrap:wrap}
+.client-project-title{flex:1 1 0;min-width:0}
+.client-project-heading>.client-drive{flex:none}
+.client-project-title>p{font-size:18px;color:var(--muted);margin:9px 0 0;overflow-wrap:anywhere}
 .client-eyebrow{font-size:11px;text-transform:uppercase;color:var(--muted);letter-spacing:1.4px;margin-bottom:10px}
 .client-drive,.client-back{display:inline-flex;align-items:center;gap:8px;color:var(--ink);font-size:13px;text-decoration:none}
 .client-drive{padding:12px 16px;border:1px solid var(--line);border-radius:8px;background:var(--mint)}
@@ -56,8 +58,8 @@
 .artist-drive-access button{white-space:nowrap;padding:8px 11px;font-size:12px}
 .artist-drive-dialog .drive-file-open:disabled{cursor:default}
 @media(max-width:900px){.artist-drive-dialog{max-width:calc(100vw - 24px)}.artist-drive-access{padding:12px}}
-.artist-email-card{margin:24px 0 0;padding:18px 20px;border:1px solid var(--line);border-radius:10px;background:var(--mint)}
-.artist-email-copy{display:flex;gap:12px;align-items:flex-start;margin-bottom:14px}
+.artist-email-card{flex:0 1 390px;min-width:0;margin:0;padding:14px 16px;border:1px solid var(--line);border-radius:10px;background:var(--mint)}
+.artist-email-copy{display:flex;gap:10px;align-items:flex-start;margin-bottom:10px}
 .artist-email-copy svg{color:var(--accent);flex:none;margin-top:2px}
 .client-share-page .artist-email-copy h2{font-size:15px;margin:0 0 5px}
 .artist-email-copy p,.artist-email-status,.artist-email-preference p{font-size:13px;color:var(--muted);margin:0;line-height:1.5}
@@ -70,4 +72,6 @@
 .artist-email-status{margin-top:10px}
 .artist-email-preference{max-width:540px;margin:0 auto;padding:24px;border:1px solid var(--line);border-radius:10px;background:var(--mint)}
 .artist-email-preference h1{font-size:25px}.artist-email-preference p{margin:15px 0}
-@media(max-width:480px){.artist-email-card{padding:14px}.artist-email-form input{flex-basis:100%}.artist-email-form button{width:100%}}
+@media(max-width:850px){.client-project-heading>.artist-email-card{order:2;flex:0 0 100%}.client-project-title{flex:1 1 0}.client-project-heading>.client-drive{order:1}}
+@media(max-width:480px){.artist-email-card{padding:12px}.artist-email-form input{flex:1 1 0}.artist-email-form button{flex:none}}
+@media(max-width:330px){.artist-email-form input{flex-basis:100%}.artist-email-form button{width:100%}}

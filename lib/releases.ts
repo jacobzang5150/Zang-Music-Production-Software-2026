@@ -184,6 +184,9 @@ const history: Release[] = [
   {id: '2026-12-17-artist-email-notifications', notes: [
     ['Projects', 'artist-email-notifications', 'Artists can opt in to email updates for a shared project. No email verification is required; Record Room sends an update when stages or substages are checked off. Artists can unsubscribe at any time.'],
   ]},
+  {id: '2026-12-17-artist-email-header', notes: [
+    ['Projects', 'artist-email-notifications', 'Artists can subscribe to optional email updates directly from the top of Artist View, above project progress. No email verification is required; Record Room sends an update when stages or substages are checked off, and artists can unsubscribe at any time.'],
+  ]},
 ];
 
 export const currentReleaseId = history[history.length - 1].id;
