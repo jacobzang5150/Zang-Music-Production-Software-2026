@@ -72,6 +72,7 @@
 .artist-email-status{margin-top:10px}
 .artist-email-preference{max-width:540px;margin:0 auto;padding:24px;border:1px solid var(--line);border-radius:10px;background:var(--mint)}
 .artist-email-preference h1{font-size:25px}.artist-email-preference p{margin:15px 0}
-@media(max-width:850px){.client-project-heading>.artist-email-card{order:2;flex:0 0 100%}.client-project-title{flex:1 1 0}.client-project-heading>.client-drive{order:1}}
+@media(min-width:1001px){.client-project-heading>.artist-email-card{flex:0 0 auto;width:max-content;max-width:100%}.artist-email-copy p{white-space:nowrap}}
+@media(max-width:1000px){.client-project-heading>.artist-email-card{order:2;flex:0 0 100%}.client-project-title{flex:1 1 0}.client-project-heading>.client-drive{order:1}}
 @media(max-width:480px){.artist-email-card{padding:12px}.artist-email-form input{flex:1 1 0}.artist-email-form button{flex:none}}
 @media(max-width:330px){.artist-email-form input{flex-basis:100%}.artist-email-form button{width:100%}}
