@@ -3,7 +3,7 @@ import {randomBytes} from 'node:crypto';
 import {cache} from 'react';
 import {projectShareView,shareTokenSchema,shareProjectIdSchema,type OwnerShare} from './project-share';
 
-async function rpc<T>(name:string,body:Record<string,unknown>):Promise<T>{
+export async function rpc<T>(name:string,body:Record<string,unknown>):Promise<T>{
  const key=process.env.SUPABASE_SECRET_KEY,url=process.env.NEXT_PUBLIC_SUPABASE_URL;
  if(!key||!url)throw Error('Database unavailable');
  const headers:Record<string,string>={apikey:key,'Content-Type':'application/json'};

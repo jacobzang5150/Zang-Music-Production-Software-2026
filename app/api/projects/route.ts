@@ -1,4 +1,7 @@
 import {z} from 'zod';
+import {after} from 'next/server';
+import {artistNotificationsAvailable,dispatchArtistNotifications} from '@/lib/artist-notifications';
+export const maxDuration=120;
 import {ensureInvoice} from '@/lib/invoice-store';
 import {getChatGPTUser} from '../../chatgpt-auth';
 import {ProjectSchema,mergeDriveName} from '@/lib/projects';
@@ -38,6 +41,7 @@ export async function PUT(req:Request){
     const stored=await callStudioDatabase({owner:user.userId,action:'save',project:parsed.data,revision:revisionCheck.data.revision});
     if(!stored.ok)return new Response(stored.body,{status:stored.status,headers:{'Content-Type':'application/json','Cache-Control':'no-store'}});
     const saved=await stored.json() as z.infer<typeof ProjectSchema>&{revision:number;invoiceError?:string};
+    if(artistNotificationsAvailable())after(()=>dispatchArtistNotifications({owner:user.userId,project:saved.id}));
     if(saved.deliveredAt){try{await ensureInvoice(user.userId,saved.id)}catch{saved.invoiceError='Project saved. Invoice could not be generated yet. Open Invoice to retry.'}}
     return Response.json(saved,{headers:{'Cache-Control':'no-store'}});
   }catch{return Response.json({error:'Invalid project data'},{status:400})}

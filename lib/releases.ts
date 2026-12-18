@@ -181,6 +181,9 @@ const history: Release[] = [
   {id: '2026-12-17-artist-drive-automatic-access', notes: [
     ['Projects', 'client-sharing', 'Share a live, read-only project link with a personalized message preview. Artist view includes ongoing and past projects and a Record Room Drive browser that automatically uses the producer’s link-sharing setting, without a Google sign-in or extra approval. Choose whether to show the budget and revoke access at any time.'],
   ]},
+  {id: '2026-12-17-artist-email-notifications', notes: [
+    ['Projects', 'artist-email-notifications', 'Artists can opt in to email updates for a shared project. No email verification is required; Record Room sends an update when stages or substages are checked off. Artists can unsubscribe at any time.'],
+  ]},
 ];
 
 export const currentReleaseId = history[history.length - 1].id;
