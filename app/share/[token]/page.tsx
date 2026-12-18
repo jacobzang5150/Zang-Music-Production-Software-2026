@@ -5,6 +5,7 @@ import SharedProjectRefresh from '@/components/shared-project-refresh';
 import ArtistEmailNotifications from '@/components/artist-email-notifications';
 import {artistNotificationsAvailable} from '@/lib/artist-notifications';
 import ArtistDrive from '@/components/artist-drive-window';
+import ArtistNotes from '@/components/artist-notes';
 import {projectShareTitle,groupSharedProjects,type ProjectShareView} from '@/lib/project-share';
 import './shared-project.css';
 
@@ -58,6 +59,7 @@ export default async function SharedProjectPage({params,searchParams}:SharePageP
     <div className="client-song-grid">{p.songs.map(song=><article className="client-song" key={song.id}><div className="client-song-heading"><h3>{song.name}</h3><span>{pct(song.progress)}</span></div><Meter value={song.progress}/><div className="client-stages">{song.stages.map(stage=><div key={stage.id}><div className={'client-stage'+(stage.checked?' checked':'')}><Checkmark checked={stage.checked}/><span>{stage.name}</span></div>{stage.substages.map(child=><div key={child.id} className={'client-stage client-substage'+(child.checked?' checked':'')}><Checkmark checked={child.checked}/><span>{child.name}</span></div>)}</div>)}</div></article>)}</div>
    </section>
    <SharedBudget view={view}/>
+   <ArtistNotes key={p.id} token={token} project={p.id}/>
   </>}
  </main>;
 }

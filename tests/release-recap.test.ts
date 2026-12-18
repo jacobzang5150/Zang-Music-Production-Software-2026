@@ -19,8 +19,11 @@ test('the newest receipt wins across deployments, hostnames and stable IDs', () 
 });
 
 test('owner-only releases never create a recap or appear in combined update history',()=>{
- assert.equal(missedUpdates(['2026-12-17-artist-email-card-width'],false),null);
- assert.equal(missedUpdates(['2026-12-18-account-usage-dashboard'],false),null);
+ for(const receipt of ['2026-12-17-artist-email-card-width','2026-12-18-account-usage-dashboard','2026-12-18-owner-account-list-fix']){
+  const recap=missedUpdates([receipt],false)!;
+  assert.deepEqual(recap.items.map(item=>item.topic),['Projects']);
+  assert.match(recap.items[0].text,/Artists can write and save notes/);
+ }
  const recap=missedUpdates(['2026-12-17-artist-email-notifications'],false)!;
  assert.deepEqual(recap.items.map(item=>item.topic),['Projects']);
  assert.doesNotMatch(JSON.stringify(recap),/account usage|owner dashboard|daily workspace visits/i);

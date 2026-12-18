@@ -1,0 +1,15 @@
+.artist-notes-block{margin:32px 0 0;min-width:0}
+.artist-notes-block h2{font-size:20px;margin:0 0 16px}
+.artist-notes-card{padding:18px;background:var(--mint);border:1px solid var(--line);border-radius:10px;display:grid;gap:12px;min-width:0}
+.artist-notes-caption,.artist-notes-footer>span{color:var(--muted);font-size:13px;line-height:1.5;overflow-wrap:anywhere}
+.artist-notes-card textarea{resize:vertical;min-height:124px;width:100%;max-width:100%;padding:12px 14px;border:1px solid var(--line);border-radius:7px;background:var(--bg);color:var(--ink);font:inherit;line-height:1.5}
+.artist-notes-card textarea:focus{outline:2px solid var(--accent);outline-offset:1px}
+.artist-notes-footer{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.artist-notes-footer button{margin-left:auto;flex:none;padding:10px 16px;border-radius:7px;font-size:13px;font-weight:600}
+.artist-notes-footer button:disabled{opacity:.45;cursor:default}
+.artist-notes-conflict{border:1px solid var(--line);background:var(--bg);padding:12px;border-radius:7px;display:grid;gap:10px}
+.artist-notes-conflict strong{font-size:13px}
+.artist-notes-conflict-actions{display:flex;justify-content:flex-end;gap:8px;flex-wrap:wrap}
+.artist-notes-saved-copy{white-space:pre-wrap;overflow-wrap:anywhere;font-size:14px;line-height:1.6}
+.owner-artist-notes .artist-notes-card{background:var(--mint)}
+@media(max-width:600px){.artist-notes-card{padding:14px}.artist-notes-card textarea{font-size:16px}}

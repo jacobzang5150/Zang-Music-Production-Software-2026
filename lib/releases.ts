@@ -194,6 +194,9 @@ const history: Release[] = [
   {id: '2026-12-18-account-usage-dashboard', notes: []},
   {id: '2026-12-18-owner-only-account-usage', notes: []},
   {id: '2026-12-18-owner-account-list-fix', notes: []},
+  {id: '2026-12-18-artist-notes', notes: [
+    ['Projects', 'artist-notes', 'Artists can write and save notes at the bottom of Artist View without signing in. Their notes also appear in your project view, separate from your private studio notes.'],
+  ]},
 ];
 
 export const currentReleaseId = history[history.length - 1].id;
