@@ -193,6 +193,7 @@ const history: Release[] = [
   // Owner-only releases keep their IDs for existing receipts but never appear in public recaps.
   {id: '2026-12-18-account-usage-dashboard', notes: []},
   {id: '2026-12-18-owner-only-account-usage', notes: []},
+  {id: '2026-12-18-owner-account-list-fix', notes: []},
 ];
 
 export const currentReleaseId = history[history.length - 1].id;

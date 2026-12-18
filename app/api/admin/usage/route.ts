@@ -12,9 +12,8 @@ export async function GET(req:Request){
  const account=new URL(req.url).searchParams.get('id');
  try{
   if(account===null){
-   const {data,error}=await db.rpc('rr_manage_accounts');
-   if(error)return reply({error:'Could not load accounts.'},503);
-   const users=(data as {users?:UsageAccount[]})?.users||[];
+   const users=await rpc<UsageAccount[]>('rr_admin_usage_accounts',{p_admin:user.id});
+   if(!Array.isArray(users))return reply({error:'Could not load accounts.'},503);
    return reply({users:users.map(({id,email,name,createdAt,verified,protected:owner})=>({id,email,name,createdAt,verified,protected:owner}))});
   }
   if(!z.string().uuid().safeParse(account).success)return reply({error:'Invalid account.'},400);
