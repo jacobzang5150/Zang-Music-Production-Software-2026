@@ -2,12 +2,13 @@ import {z} from 'zod';
 import {getChatGPTUser} from '../../../chatgpt-auth';
 import {serverAuth} from '@/lib/rr-server';
 import {rpc} from '@/lib/project-share-store';
-import type {UsageAccount,UsageSummary} from '@/lib/account-usage';
+import {isUsageOwnerEmail,canViewAccountUsage,type UsageAccount,type UsageSummary} from '@/lib/account-usage';
 const reply=(body:unknown,status=200)=>Response.json(body,{status,headers:{'Cache-Control':'private, no-store'}});
 export async function GET(req:Request){
  const user=await getChatGPTUser();if(!user)return reply({error:'Sign in required.'},401);
+ if(!isUsageOwnerEmail(user.email))return reply({error:'Owner access required.'},403);
  const db=await serverAuth(),permission=await db.rpc('rr_is_admin');
- if(permission.error||permission.data!==true)return reply({error:'Owner access required.'},403);
+ if(permission.error||!canViewAccountUsage(user.email,permission.data))return reply({error:'Owner access required.'},403);
  const account=new URL(req.url).searchParams.get('id');
  try{
   if(account===null){

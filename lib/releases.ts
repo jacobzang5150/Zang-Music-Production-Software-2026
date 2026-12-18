@@ -190,9 +190,9 @@ const history: Release[] = [
   {id: '2026-12-17-artist-email-card-width', notes: [
     ['Projects', 'artist-email-notifications', 'Artists can subscribe to optional email updates directly from the top of Artist View, above project progress, with a wider notification form on desktop. No email verification is required; Record Room sends an update when stages or substages are checked off, and artists can unsubscribe at any time.'],
   ]},
-  {id: '2026-12-18-account-usage-dashboard', notes: [
-    ['Workspace', 'account-usage', 'Record Room now records basic daily workspace visits and feature usage to improve the app. A read-only owner dashboard shows aggregate account statistics, without project content or private client details.'],
-  ]},
+  // Owner-only releases keep their IDs for existing receipts but never appear in public recaps.
+  {id: '2026-12-18-account-usage-dashboard', notes: []},
+  {id: '2026-12-18-owner-only-account-usage', notes: []},
 ];
 
 export const currentReleaseId = history[history.length - 1].id;
@@ -203,7 +203,9 @@ export function missedUpdates(receipts: string[], firstVisit: boolean): ReleaseD
     const aliases = legacyReleaseViews[i] || [];
     return seen.has(release.id) || aliases.some(alias => seen.has(alias)) ? i : last;
   }, -1);
-  const missed = history.slice(firstVisit && lastSeen < 0 ? -1 : lastSeen + 1);
+  const missed = firstVisit && lastSeen < 0
+    ? history.filter(release => release.notes.length > 0).slice(-1)
+    : history.slice(lastSeen + 1).filter(release => release.notes.length > 0);
   if (!missed.length) return null;
   const topics = new Map<string, Map<string, string>>();
   for (const release of missed) {

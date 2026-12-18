@@ -9,3 +9,7 @@ export type UsageSummary={
 };
 export const featureLabels:Record<Exclude<UsageFeature,'workspace'>,string>={home:'Home',queue:'Queue',clients:'Clients',graphs:'Graphs',budget:'Budgets',invoice:'Invoices',timer:'Timers',sharing:'Artist View sharing',drive:'Google Drive'};
 export function usageAccountMatches(account:UsageAccount,query:string){const q=query.trim().toLowerCase();return !q||account.name.toLowerCase().includes(q)||account.email.toLowerCase().includes(q);}
+
+// The usage dashboard is restricted to the verified proprietor account, even if other admin roles are added later.
+export function isUsageOwnerEmail(email:unknown):boolean{return typeof email==='string'&&email.toLowerCase()==='jacob@jacobzang.com';}
+export function canViewAccountUsage(email:unknown,isAdmin:unknown):boolean{return isUsageOwnerEmail(email)&&isAdmin===true;}
