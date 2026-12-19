@@ -197,6 +197,9 @@ const history: Release[] = [
   {id: '2026-12-18-artist-notes', notes: [
     ['Projects', 'artist-notes', 'Artists can write and save notes at the bottom of Artist View without signing in. Their notes also appear in your project view, separate from your private studio notes.'],
   ]},
+  {id: '2026-12-18-artist-note-notifications', notes: [
+    ['Projects', 'artist-notes', 'Artists can write and save notes at the bottom of Artist View without signing in. Their notes also appear in your project view, separate from your private studio notes. When artists save new or updated notes, your notification bell alerts you; opening the bell marks those note notifications as read.'],
+  ]},
 ];
 
 export const currentReleaseId = history[history.length - 1].id;

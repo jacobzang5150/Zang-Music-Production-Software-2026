@@ -6,3 +6,5 @@
 .shell > main > header:has(.notification-menu[open]) {
   z-index: 19;
 }
+
+.artist-note-notification em{display:flex;align-items:center;gap:5px}
