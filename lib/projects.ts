@@ -90,13 +90,26 @@ export function deadlineLabel(p:Project,options?:Intl.DateTimeFormatOptions){
   return p.deadline?new Date(p.deadline+'T12:00:00').toLocaleDateString(undefined,options):'No deadline';
 }
 
-export const PAYMENT_WINDOW_MS=30*24*60*60*1000;
+const PAYMENT_DAY_MS=24*60*60*1000;
+export const PAYMENT_WINDOW_MS=30*PAYMENT_DAY_MS;
 export function paymentStatus(p:Project,now=new Date()){
-  if(!p.deliveredAt)return {state:'undelivered' as const,daysRemaining:null,dueAt:null};
+  if(!p.deliveredAt)return {state:'undelivered' as const,daysRemaining:null,daysOverdue:null,dueAt:null};
   const dueAt=new Date(new Date(p.deliveredAt).getTime()+PAYMENT_WINDOW_MS);
-  if(p.paymentReceivedAt)return {state:'paid' as const,daysRemaining:null,dueAt};
+  if(p.paymentReceivedAt)return {state:'paid' as const,daysRemaining:null,daysOverdue:null,dueAt};
   const difference=dueAt.getTime()-now.getTime();
-  return {state:difference<=0?'overdue' as const:'pending' as const,daysRemaining:Math.max(0,Math.ceil(difference/86400000)),dueAt};
+  return {state:difference<=0?'overdue' as const:'pending' as const,
+    daysRemaining:Math.max(0,Math.ceil(difference/PAYMENT_DAY_MS)),
+    daysOverdue:difference<=0?Math.floor(-difference/PAYMENT_DAY_MS):null,dueAt};
+}
+export function paymentStatusLabel(status:ReturnType<typeof paymentStatus>){
+  if(status.state==='undelivered')return 'Not delivered';
+  if(status.state==='paid')return 'Payment received';
+  if(status.state==='overdue'){
+    const days=status.daysOverdue??0;
+    return days===0?'Payment overdue by less than 1 day':`Payment overdue by ${days} ${days===1?'day':'days'}`;
+  }
+  const days=status.daysRemaining??0;
+  return `${days} ${days===1?'day':'days'} until payment is due`;
 }
 /** Assign timestamps on the server. Ordinary edits never restart the payment clock. */
 export function applyDeliveryTransition(previous:Project|undefined,incoming:Project,now=new Date()):Project{

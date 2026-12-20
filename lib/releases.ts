@@ -200,6 +200,9 @@ const history: Release[] = [
   {id: '2026-12-18-artist-note-notifications', notes: [
     ['Projects', 'artist-notes', 'Artists can write and save notes at the bottom of Artist View without signing in. Their notes also appear in your project view, separate from your private studio notes. When artists save new or updated notes, your notification bell alerts you; opening the bell marks those note notifications as read.'],
   ]},
+  {id: '2026-12-19-payment-card-delivery-date', notes: [
+    ['Projects', 'payment-card-status', 'Delivered project cards now show the actual delivery date separately from the payment countdown. Overdue payments display the number of overdue days on the card and in the delivery and payment panel.'],
+  ]},
 ];
 
 export const currentReleaseId = history[history.length - 1].id;

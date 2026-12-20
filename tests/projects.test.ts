@@ -261,3 +261,22 @@ test('parent and substages each account for half of the stage weight',()=>{
  assert.equal(songProgress(twoSubstages,song('mix','review')),75);
  assert.equal(progress({...twoSubstages,songs:[song('review'),song('mix','review','revise')]}),62.5);
 });
+
+test('payment card labels distinguish delivery-age reminders from overdue days',async()=>{
+ const {paymentStatus,paymentStatusLabel,PAYMENT_WINDOW_MS}=await import('../lib/projects.ts');
+ const deliveredAt='2026-11-14T18:00:00Z';
+ const delivered={...p,deliveredAt,deadline:'2026-11-10',paymentReceivedAt:null};
+ const due=Date.parse(deliveredAt)+PAYMENT_WINDOW_MS,day=86400000;
+ const pending=paymentStatus(delivered,new Date(due-4*day));
+ assert.equal(pending.daysRemaining,4);assert.equal(pending.daysOverdue,null);
+ assert.equal(paymentStatusLabel(pending),'4 days until payment is due');
+ assert.equal(paymentStatusLabel(paymentStatus(delivered,new Date(due-1))),'1 day until payment is due');
+ const justOverdue=paymentStatus(delivered,new Date(due+1));
+ assert.equal(justOverdue.daysOverdue,0);assert.equal(paymentStatusLabel(justOverdue),'Payment overdue by less than 1 day');
+ const one=paymentStatus(delivered,new Date(due+day));
+ assert.equal(one.daysOverdue,1);assert.equal(paymentStatusLabel(one),'Payment overdue by 1 day');
+ const five=paymentStatus(delivered,new Date(due+5*day+3600000));
+ assert.equal(five.daysOverdue,5);assert.equal(paymentStatusLabel(five),'Payment overdue by 5 days');
+ assert.equal(paymentStatusLabel(paymentStatus({...delivered,paymentReceivedAt:new Date(due).toISOString()},new Date(due+5*day))),'Payment received');
+ assert.equal(paymentStatusLabel(paymentStatus({...delivered,deliveredAt:null},new Date(due+5*day))),'Not delivered');
+});
