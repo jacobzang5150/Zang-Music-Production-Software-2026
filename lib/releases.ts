@@ -203,6 +203,9 @@ const history: Release[] = [
   {id: '2026-12-19-payment-card-delivery-date', notes: [
     ['Projects', 'payment-card-status', 'Delivered project cards now show the actual delivery date separately from the payment countdown. Overdue payments display the number of overdue days on the card and in the delivery and payment panel.'],
   ]},
+  {id: '2026-12-21-queue-search-removal', notes: [
+    ['Queue', 'search', 'The Queue now always shows the full session order, without a search field. Search remains available on Home.'],
+  ]},
 ];
 
 export const currentReleaseId = history[history.length - 1].id;
