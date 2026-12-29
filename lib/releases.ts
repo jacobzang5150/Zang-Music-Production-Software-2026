@@ -209,6 +209,9 @@ const history: Release[] = [
   {id: '2026-12-29-artist-view-copy-budget', notes: [
     ['Projects', 'artist-view-copy-budget', 'Copy an Artist View link directly after changing budget visibility. Record Room saves the sharing preference before copying the link, without requiring a separate Save changes click.'],
   ]},
+  {id: '2026-12-29-artist-view-linked-budget-names', notes: [
+    ['Projects', 'artist-view-linked-budget-names', 'Artist View now lists the projects included in a linked budget next to the Budget heading.'],
+  ]},
 ];
 
 export const currentReleaseId = history[history.length - 1].id;

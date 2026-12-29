@@ -31,6 +31,9 @@
 .client-substage{position:relative;margin:6px 0 0 21px}
 .client-substage::before{content:"";position:absolute;left:-13px;top:-7px;width:12px;height:calc(50% + 7px);border-left:1px solid var(--muted);border-bottom:1px solid var(--muted)}
 .client-budget,.client-project-directory{margin-top:32px}
+.client-budget-heading{display:flex;align-items:baseline;flex-wrap:wrap;gap:6px 14px;margin-bottom:16px}
+.client-budget-heading h2{margin:0}
+.client-budget-heading .client-muted{min-width:0;overflow-wrap:anywhere}
 .client-budget-total{display:flex;gap:36px;flex-wrap:wrap;padding:20px;background:var(--mint);border:1px solid var(--line);border-radius:9px}
 .client-budget-total span,.client-budget-total strong{display:block}
 .client-budget-total span{color:var(--muted);font-size:12px;margin-bottom:6px}

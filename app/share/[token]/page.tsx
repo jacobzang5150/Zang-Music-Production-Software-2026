@@ -28,9 +28,9 @@ const money=(n:number)=>new Intl.NumberFormat('en-US',{style:'currency',currency
 
 function SharedBudget({view}:{view:ProjectShareView}){
  if(!view.showBudget)return null;
- return <section className="client-budget"><h2>Budget</h2>{!view.budget?
+ return <section className="client-budget"><div className="client-budget-heading"><h2>Budget</h2>{view.budgetProjectNames.length>0&&<span className="client-muted">{view.budgetProjectNames.join(' · ')}</span>}</div>{!view.budget?
   <p className="client-muted">The budget is currently unavailable for this shared link.</p>:
-  <>{view.linkedBudget&&<p className="client-muted">Combined budget for linked projects.</p>}
+  <>
   <div className="client-budget-total"><div><span>Project total</span><strong>{money(view.budget.total)}</strong></div>{view.budget.estimate!==null&&<div><span>Estimate</span><strong>{money(view.budget.estimate)}</strong></div>}</div>
   {view.budget.sections.map((section,i)=><section className="client-budget-section" key={i}><h3>{section.name}</h3><div className="client-budget-scroll"><table><thead><tr><th>Description</th><th>Unit price</th><th>Quantity</th><th>Total</th></tr></thead><tbody>{section.rows.map((row,j)=><tr key={j}><td>{row.name}{row.details&&<small>{row.details}</small>}</td><td>{row.rate===null?'—':money(row.rate)+'/'+row.unit}</td><td>{row.quantity??'—'}</td><td>{money(row.total)}</td></tr>)}</tbody></table></div></section>)}</>}
  </section>;

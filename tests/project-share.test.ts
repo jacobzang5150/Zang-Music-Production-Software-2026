@@ -64,3 +64,16 @@ test('client directory distinguishes delivered history without exposing payment 
  assert.equal(pastOnly.canBrowseClient,true);
  assert.equal(pastOnly.includeOther,false);
 });
+
+
+test('combined budget heading contains only its authorized linked projects',()=>{
+ const grant=fixture(),linked={...grant,budgetRequested:true,linkedBudget:true,budgetProjectIds:['one','past','not-visible'],
+  projects:[...grant.projects,{id:'unlinked',name:'Unrelated same-client project',type:'Single'},
+   {id:'past',name:'Past Project',type:'Single',delivered:true}]};
+ assert.deepEqual(projectShareView(linked).budgetProjectNames,['Single','Past Project']);
+ assert.deepEqual(projectShareView({...linked,budgetRequested:false}).budgetProjectNames,[]);
+ assert.deepEqual(projectShareView({...linked,budget:null}).budgetProjectNames,[]);
+ assert.deepEqual(projectShareView({...linked,primaryId:'other'}).budgetProjectNames,[]);
+ assert.deepEqual(projectShareView({...linked,linkedBudget:false}).budgetProjectNames,[]);
+ assert.deepEqual(projectShareView({...linked,budgetProjectIds:undefined}).budgetProjectNames,[]);
+});

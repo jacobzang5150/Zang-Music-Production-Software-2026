@@ -14,7 +14,8 @@ export type OwnerShare={canIncludeOthers?:boolean;share:ShareSettings|null};
 const rawShareSchema=z.object({
  primaryId:shareProjectIdSchema,includeOther:z.boolean(),canBrowseClient:z.boolean().optional(),project:z.unknown(),
  projects:z.array(z.object({id:shareProjectIdSchema,name:z.string(),type:z.string(),delivered:z.boolean().default(false)})),
- budget:z.unknown().nullable(),budgetRequested:z.boolean(),linkedBudget:z.boolean()
+ budget:z.unknown().nullable(),budgetRequested:z.boolean(),linkedBudget:z.boolean(),
+ budgetProjectIds:z.array(shareProjectIdSchema).default([])
 });
 
 // Explicit projections keep notes, contact info, timers, invoices, payment and raw workbook
@@ -47,7 +48,10 @@ export function projectShareView(raw:unknown){
     }))
    }))
   },
-  budget,showBudget,linkedBudget:showBudget&&grant.linkedBudget
+  budget,showBudget,linkedBudget:showBudget&&grant.linkedBudget,
+  // Membership comes from the authorized budget query, never the entire client directory.
+  budgetProjectNames:budget&&showBudget&&grant.linkedBudget
+   ?grant.projects.filter(project=>grant.budgetProjectIds.includes(project.id)).map(project=>project.name):[]
  };
 }
 export type ProjectShareView=ReturnType<typeof projectShareView>;
