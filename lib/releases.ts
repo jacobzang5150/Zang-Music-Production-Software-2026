@@ -212,6 +212,9 @@ const history: Release[] = [
   {id: '2026-12-29-artist-view-linked-budget-names', notes: [
     ['Projects', 'artist-view-linked-budget-names', 'Artist View now lists the projects included in a linked budget next to the Budget heading.'],
   ]},
+  {id: '2026-12-29-whole-dollar-format', notes: [
+    ['Projects', 'currency-format', 'The master budget, invoice editor, PDF invoices and Artist View now omit unnecessary .00 cents on whole-dollar amounts and retain two decimal places when cents are present.'],
+  ]},
 ];
 
 export const currentReleaseId = history[history.length - 1].id;

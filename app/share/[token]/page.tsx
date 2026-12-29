@@ -7,6 +7,7 @@ import {artistNotificationsAvailable} from '@/lib/artist-notifications';
 import ArtistDrive from '@/components/artist-drive-window';
 import ArtistNotes from '@/components/artist-notes';
 import {projectShareTitle,groupSharedProjects,type ProjectShareView} from '@/lib/project-share';
+import {formatMoney as money} from '@/lib/money';
 import './shared-project.css';
 
 export const dynamic='force-dynamic';
@@ -24,7 +25,7 @@ export async function generateMetadata({params,searchParams}:SharePageProps):Pro
 const pct=(value:number)=>Math.round(value)+'%';
 function Meter({value}:{value:number}){return <div className="client-meter" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(value)}><span style={{width:pct(value)}}/></div>}
 function Checkmark({checked}:{checked:boolean}){return <span className={'client-check'+(checked?' checked':'')} role="img" aria-label={checked?'Complete':'Incomplete'}>{checked&&<Check size={13} strokeWidth={3}/>}</span>}
-const money=(n:number)=>new Intl.NumberFormat('en-US',{style:'currency',currency:'USD'}).format(n);
+
 
 function SharedBudget({view}:{view:ProjectShareView}){
  if(!view.showBudget)return null;

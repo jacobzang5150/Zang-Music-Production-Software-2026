@@ -1,9 +1,10 @@
 import {invoiceTotals,type Invoice} from './invoice.ts';
+import {formatMoney} from './money.ts';
 import {invoiceFooter, type InvoiceSettings} from './invoice-settings.ts';
 import {invoiceFontPaths,invoiceFontTheme,invoiceHeader} from './invoice-branding.ts';
 export const invoiceTerms=['Payment due within 30 days of completion.'];
 const escape=(value:unknown)=>String(value??'').replace(/[&<>"']/g,char=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]!));
-export const invoiceMoney=(value:number)=>new Intl.NumberFormat('en-US',{style:'currency',currency:'USD',minimumFractionDigits:value%1===0?0:2,maximumFractionDigits:2}).format(value);
+export const invoiceMoney=formatMoney;
 export function invoiceDate(value:string,separator='.'){const parts=new Intl.DateTimeFormat('en-US',{timeZone:'America/Chicago',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(new Date(value));return ['month','day','year'].map(key=>parts.find(part=>part.type===key)?.value).join(separator)}
 export function invoiceFilename(invoice:Invoice,userLastName?:string){
  const lastNames=invoice.billTo.split(/\s*\/\s*/).map(name=>name.trim().replace(/,?\s+(?:jr\.?|sr\.?|ii|iii|iv)$/i,'').split(/\s+/).at(-1)||'Client').join(' & ');
