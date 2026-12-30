@@ -1,0 +1,9 @@
+.header-actions .yearly-wrapped-trigger{width:auto;padding:0 12px;gap:7px;white-space:nowrap;color:var(--accent)}
+.yearly-wrapped-trigger svg{flex:none}
+.yearly-wrapped-trigger span{font-size:13px;font-weight:600}
+@media(max-width:1050px){
+ .header-actions .yearly-wrapped-trigger{width:44px;padding:0}
+ .yearly-wrapped-trigger span{display:none}
+}
+.rr-recap .recap-workload{grid-template-columns:repeat(3,minmax(0,1fr))}
+@media(max-width:500px){.rr-recap .recap-workload{gap:8px}.rr-recap .recap-workload strong{font-size:clamp(26px,8vw,42px)}}

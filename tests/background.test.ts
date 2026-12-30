@@ -28,3 +28,18 @@ test('failed saves keep newer edits queued and reuse the confirmed revision on r
  q.retry('project');await q.wait('project');
  assert.deepEqual(seen,[8,8,9]);assert.equal(q.failures().length,0);
 });
+
+test('recap can wait for pending project writes without waiting for unrelated saves',async()=>{
+ const q=new BackgroundWrites();
+ let releaseProject=()=>{},releaseOther=()=>{};
+ const project=new Promise<void>(resolve=>{releaseProject=resolve});
+ const other=new Promise<void>(resolve=>{releaseOther=resolve});
+ q.enqueue('project:a',async()=>{await project;return 1});
+ q.enqueue('settings',async()=>{await other});
+ const drain=q.drain('project:');
+ releaseProject();await drain;
+ assert.equal(q.pending('project:'),false);
+ assert.equal(q.pending('settings'),true);
+ releaseOther();await q.drain();
+ assert.equal(q.pending(),false);
+});

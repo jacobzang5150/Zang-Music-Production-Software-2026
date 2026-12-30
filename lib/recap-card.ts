@@ -14,7 +14,10 @@ export async function exportRecapCard(data:Recap,sample=false){
  const duration=(r:Recap['fastest'])=>r?r.name+' / '+Math.round(r.days)+' days':'Not available - no recorded start dates';
  const rows=[['MOST FREQUENT CLIENT',data.topClient],['FASTEST PROJECT',duration(data.fastest)],['LONGEST PROJECT',duration(data.longest)]];
  rows.forEach(([label,value],i)=>{const y=333-i*70;if(i%2===0)page.drawRectangle({x:36,y:y-23,width:888,height:64,color:panel});text(label,50,y+2,9,muted,true,220);text(value,290,y,14,i===0?accent:ink,i===0,615)});
- text('Delivered projects in the local calendar year.',36,74,9,muted,false,888);
+ page.drawRectangle({x:36,y:92,width:888,height:47,color:panel});
+ text('WORKLOAD',50,119,9,muted,true,220);
+ text(data.workload.projects+' projects / '+data.workload.songs+' song entries / '+data.workload.checkoffs+' stage checkoffs',290,111,14,ink,true,615);
+ text('Delivery statistics use the local calendar year. Workload includes projects spanning the year.',36,74,9,muted,false,888);
  text('Duration: recorded creation to delivery. '+data.unknownDuration+' projects without usable start dates.',36,58,9,muted,false,888);
  text('© RECORD ROOM '+data.year,36,27,9,accent,true);text('YEAR ON RECORD',800,27,9,muted,true,124);
  return pdf.save();

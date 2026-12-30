@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {buildYearRecap,recapSlides,latestReleasedRecapYear,firstAutomaticRecapYear,yearlyRecapReceipt,type RecapProjectRecord} from '../lib/year-recap.ts';
+import {buildYearRecap,recapSlides,availableRecapYear,firstAutomaticRecapYear,yearlyRecapReceipt,type RecapProjectRecord} from '../lib/year-recap.ts';
 
 const records:RecapProjectRecord[]=[
  {id:'one',data:{type:'Single',client:'Artist A',name:'First',deliveredAt:'2026-03-02T12:00:00Z'},created_at:'2026-03-01T12:00:00Z'},
@@ -17,12 +17,12 @@ test('yearly recap preserves delivered project counts, frequent client and durat
  assert.deepEqual(recap.fastest,{name:'Artist A — First',days:1});
  assert.deepEqual(recap.longest,{name:'Artist A — Second',days:10});
  assert.equal(recap.unknownDuration,1);
- assert.deepEqual(Object.keys(recap),['year','counts','topClient','fastest','longest','unknownDuration','method']);
+ assert.deepEqual(Object.keys(recap),['year','counts','workload','topClient','fastest','longest','unknownDuration','method']);
 });
 
-test('the six story slides contain no financial statistics, and finish with nonfinancial methodology',()=>{
+test('the seven story slides contain no financial statistics, and finish with nonfinancial methodology',()=>{
  const slides=recapSlides(buildYearRecap(records,2026,'America/Chicago'));
- assert.deepEqual(slides.map(s=>s[0]),['Your year in Record Room','Records delivered','Your most frequent client','Your fastest project','Your longest project','Behind the numbers']);
+ assert.deepEqual(slides.map(s=>s[0]),['Your year in Record Room','Records delivered','Your workload','Your most frequent client','Your fastest project','Your longest project','Behind the numbers']);
  assert.match(slides.at(-1)![1],/1 projects without usable start dates/);
  assert.doesNotMatch(JSON.stringify(slides),/income|invoice|paying|paid|reimbursements|\$/i);
 });
@@ -31,21 +31,47 @@ test('empty year keeps all nonfinancial slides and provides sensible unavailable
  assert.equal(result.topClient,'No records yet');
  assert.equal(result.fastest,null);
  assert.equal(result.longest,null);
- assert.equal(recapSlides(result).length,6);
+ assert.equal(recapSlides(result).length,7);
 });
 
-test('December 30 unlocks every annual recap at local midnight, not UTC midnight',()=>{
- assert.equal(latestReleasedRecapYear(new Date('2026-12-30T05:59:59Z'),'America/Chicago'),2025);
- assert.equal(latestReleasedRecapYear(new Date('2026-12-30T06:00:00Z'),'America/Chicago'),2026);
- assert.equal(latestReleasedRecapYear(new Date('2026-12-29T15:00:00Z'),'Asia/Tokyo'),2026);
- assert.equal(latestReleasedRecapYear(new Date('2026-12-30T00:00:00Z'),'America/Los_Angeles'),2025);
- assert.equal(latestReleasedRecapYear(new Date('2026-12-31T12:00:00Z'),'America/Chicago'),2026);
+test('December 15 unlocks Yearly Wrapped at local midnight, not UTC midnight',()=>{
+ assert.equal(availableRecapYear(new Date('2026-12-15T05:59:59Z'),'America/Chicago'),null);
+ assert.equal(availableRecapYear(new Date('2026-12-15T06:00:00Z'),'America/Chicago'),2026);
+ assert.equal(availableRecapYear(new Date('2026-12-14T15:00:00Z'),'Asia/Tokyo'),2026);
+ assert.equal(availableRecapYear(new Date('2026-12-15T00:00:00Z'),'America/Los_Angeles'),null);
+ assert.equal(availableRecapYear(new Date('2026-12-31T12:00:00Z'),'America/Chicago'),2026);
 });
 
-test('accounts returning after New Year can see the latest recap; the schedule repeats annually',()=>{
+test('December 31 is included; January 1 closes the window until next December 15',()=>{
  assert.equal(firstAutomaticRecapYear,2026);
- assert.equal(latestReleasedRecapYear(new Date('2027-01-05T12:00:00Z'),'America/Chicago'),2026);
- assert.equal(latestReleasedRecapYear(new Date('2027-12-29T12:00:00Z'),'America/Chicago'),2026);
- assert.equal(latestReleasedRecapYear(new Date('2027-12-30T12:00:00Z'),'America/Chicago'),2027);
+ assert.equal(availableRecapYear(new Date('2027-01-01T05:59:59Z'),'America/Chicago'),2026);
+ assert.equal(availableRecapYear(new Date('2027-01-01T06:00:00Z'),'America/Chicago'),null);
+ assert.equal(availableRecapYear(new Date('2027-07-05T12:00:00Z'),'America/Chicago'),null);
+ assert.equal(availableRecapYear(new Date('2027-12-14T12:00:00Z'),'America/Chicago'),null);
+ assert.equal(availableRecapYear(new Date('2027-12-15T12:00:00Z'),'America/Chicago'),2027);
  assert.notEqual(yearlyRecapReceipt(2026),yearlyRecapReceipt(2027));
+});
+
+test('rebuilding the recap reflects newly added projects, song entries and checkoffs, including ongoing work',()=>{
+ const song=(id:string,completed:string[]=[])=>({id,name:id,completed});
+ const initial:RecapProjectRecord[]=[
+  {id:'old-done',data:{type:'Single',client:'Artist',name:'Old completed',startDate:'2025-01-01',deliveredAt:'2025-12-30T12:00:00Z',songs:[song('old',['s1'])]}},
+  {id:'carry',data:{type:'EP',client:'Artist',name:'Ongoing',startDate:'2025-12-31',deliveredAt:null,songs:[song('one',['s1']),song('two')]}},
+  {id:'future',data:{type:'Single',client:'Artist',name:'Future',startDate:'2027-01-01',deliveredAt:null,songs:[song('future')]}},
+  {id:'delivered',data:{type:'Single',client:'Artist',name:'Completed',startDate:'2026-12-01',deliveredAt:'2026-12-16T12:00:00Z',songs:[song('done',['s1'])]}}
+ ];
+ const before=buildYearRecap(initial,2026,'America/Chicago');
+ assert.deepEqual(before.workload,{projects:2,songs:3,checkoffs:2});
+ const changed=structuredClone(initial);
+ changed[1].data.songs!.push(song('three',['s1']));
+ changed[1].data.songs![1].completed.push('s1');
+ changed.push({id:'new',created_at:'2026-12-24T12:00:00Z',data:{type:'Single',client:'New Artist',name:'New project',deliveredAt:null,songs:[song('new')]}});
+ const after=buildYearRecap(changed,2026,'America/Chicago');
+ assert.deepEqual(after.workload,{projects:3,songs:5,checkoffs:4});
+ assert.deepEqual(after.counts,before.counts);
+ assert.match(recapSlides(after)[2][1],/3 projects · 5 song entries · 4 stage checkoffs/);
+ changed[4].data.deliveredAt='2026-12-29T12:00:00Z';
+ assert.equal(buildYearRecap(changed,2026,'America/Chicago').counts.Single,2);
+ changed.splice(4,1);
+ assert.equal(buildYearRecap(changed,2026,'America/Chicago').workload.projects,2);
 });

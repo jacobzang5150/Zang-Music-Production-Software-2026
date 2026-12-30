@@ -31,7 +31,7 @@ export class BackgroundWrites {
    finally{lane.running=undefined;this.notify()}
   });
  }
- async drain(){while(this.lanes.size)await this.wait(...this.lanes.keys())}
+ async drain(prefix=''){while(this.pending(prefix))await this.wait(...[...this.lanes.keys()].filter(key=>key.startsWith(prefix)))}
  async wait(...keys:string[]){
   for(const key of keys){
    while(this.lanes.has(key)){

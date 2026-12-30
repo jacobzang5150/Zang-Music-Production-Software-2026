@@ -1,6 +1,6 @@
 import {getChatGPTUser} from '../../chatgpt-auth';
 import {serverAuth} from '@/lib/rr-server';
-import {buildYearRecap,firstAutomaticRecapYear,latestReleasedRecapYear,yearlyRecapReceipt,type RecapProjectRecord} from '@/lib/year-recap';
+import {buildYearRecap,availableRecapYear,yearlyRecapReceipt,type RecapProjectRecord} from '@/lib/year-recap';
 
 const headers={'Cache-Control':'no-store'};
 const unavailable=()=>Response.json({error:'Could not load your recap. Please retry.'},{status:503,headers});
@@ -22,27 +22,30 @@ export async function GET(req:Request){
  const params=new URL(req.url).searchParams,year=Number(params.get('year')),tz=params.get('tz')||'UTC';
  if(!Number.isInteger(year)||year<2020||year>2100)return new Response(null,{status:400});
  try{
-  if(year>latestReleasedRecapYear(new Date(),tz))return Response.json({error:'Your recap opens on December 30.'},{status:404,headers});
+  if(year!==availableRecapYear(new Date(),tz))return Response.json({error:'Yearly Wrapped is available December 15–31.'},{status:404,headers});
   return Response.json(await loadRecap(u.userId,year,tz),{headers});
  }catch{return unavailable()}
 }
 
-// Claim the annual popup once for the signed-in account, across devices.
+// Automatic popup claims the annual receipt once per account across devices.
+// Manual opening always calculates current data, even when the receipt exists.
 // Only record the receipt after the recap has been successfully generated.
 export async function POST(req:Request){
  const u=await getChatGPTUser();if(!u)return new Response(null,{status:401});
  try{
-  const body=await req.json() as {tz?:unknown};
+  const body=await req.json() as {tz?:unknown;manual?:unknown};
   const tz=typeof body.tz==='string'?body.tz:'UTC';
-  const year=latestReleasedRecapYear(new Date(),tz);
-  if(year<firstAutomaticRecapYear)return Response.json({recap:null},{headers});
+  const year=availableRecapYear(new Date(),tz),manual=body.manual===true;
+  if(year===null)return manual?Response.json({error:'Yearly Wrapped is available December 15–31.'},{status:404,headers}):Response.json({recap:null},{headers});
   const db=await serverAuth(),receipt=yearlyRecapReceipt(year);
-  const {data:seen,error:readError}=await db.from('rr_release_views').select('release').eq('owner',u.id).eq('release',receipt).maybeSingle();
-  if(readError)return unavailable();
-  if(seen)return Response.json({recap:null},{headers});
+  if(!manual){
+   const {data:seen,error:readError}=await db.from('rr_release_views').select('release').eq('owner',u.id).eq('release',receipt).maybeSingle();
+   if(readError)return unavailable();
+   if(seen)return Response.json({recap:null},{headers});
+  }
   const recap=await loadRecap(u.userId,year,tz);
   const {data:claimed,error:writeError}=await db.from('rr_release_views').upsert({owner:u.id,release:receipt},{onConflict:'owner,release',ignoreDuplicates:true}).select('release');
   if(writeError)return unavailable();
-  return Response.json({recap:claimed?.length?recap:null},{headers});
+  return Response.json({recap:manual||claimed?.length?recap:null},{headers});
  }catch{return unavailable()}
 }

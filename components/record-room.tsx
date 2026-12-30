@@ -7,7 +7,6 @@ import {canViewAccountUsage} from '@/lib/account-usage';
 import InvoiceSettingsEditor from './invoice-settings';
 import {BackgroundStatus} from './background-status';
 import WhatsNew from './whats-new';
-import YearlyWrapped from './yearly-wrapped';
 import {invoiceSettingsSchema} from '@/lib/invoice-settings';
 import {X,Pencil} from 'lucide-react';
 import {profilePhoto} from '@/lib/profile-photo';
@@ -15,7 +14,7 @@ import {browserAuth} from '@/lib/rr-browser';
 import {authWorkspaceAction} from '@/lib/rr-auth-events';
 import {defaults,settingsSchema,type StudioSettings} from '@/lib/rr-settings';
 import {connectDrive,currentDriveToken,disconnectDrive,forgetDriveToken,prepareDrive,restoreDriveConnection,type DriveConfig} from '@/lib/google-drive-browser';
-const Studio=createContext<{settings:StudioSettings;accountEmail:string;edit:()=>void}>({settings:defaults,accountEmail:'',edit:()=>{}});
+const Studio=createContext<{settings:StudioSettings;accountEmail:string;edit:()=>void;workspaceOpen:boolean;recapAutoEnabled:boolean}>({settings:defaults,accountEmail:'',edit:()=>{},workspaceOpen:false,recapAutoEnabled:false});
 export const useStudio=()=>useContext(Studio);
 type Step='loading'|'login'|'signup'|'verify'|'recover'|'recoveryCode'|'newPassword'|'setup'|'workspace'|'settings'|'blocked';
 const titles:Record<Step,string>={loading:'Opening your studio…',login:'Welcome back',signup:'Create your account',verify:'Verify your email',recover:'Reset your password',recoveryCode:'Check your email',newPassword:'Choose a new password',setup:'Set up your studio',workspace:'',settings:'Studio settings',blocked:'Studio access'};
@@ -71,8 +70,8 @@ export default function RecordRoom({children}:{children:ReactNode}){
   function pop(){if(history.state?.rrSettings)showSettings();else if(step==='settings')go('workspace')}
   window.addEventListener('popstate',pop);return()=>window.removeEventListener('popstate',pop)
  },[step,settings,accountEmail]);
- const ctx={settings,accountEmail,edit:()=>{if(!history.state?.rrSettings)history.pushState({...history.state,rrSettings:true},'',location.href);showSettings()}};
- return <Studio.Provider value={ctx}><BackgroundStatus/><WhatsNew key={accountEmail} enabled={step==='workspace'} onSettled={markUpdatesSettled}/><YearlyWrapped key={'yearly-'+accountEmail} enabled={step==='workspace'&&recapReadyAccount===accountEmail}/>{(step==='workspace'||step==='settings')&&<div hidden={step==='settings'}>{children}</div>}{step!=='workspace'&&<main className="rr-gate"><section className={'rr-panel'+(step==='settings'&&settingsPage==='invoice'?' rr-invoice-settings-panel':step==='settings'&&settingsPage==='usage'&&showUsage?' rr-usage-panel':'')}>{step==='settings'&&<button type="button" className="rr-settings-close" aria-label="Close settings" title="Close settings" onClick={closeSettings}><X size={20}/></button>}<img src="/record-room.webp" alt="Record Room" className="rr-logo"/><h1>{step==='settings'&&settingsPage==='invoice'?'Invoice settings':step==='settings'&&settingsPage==='usage'&&showUsage?'Account usage':titles[step]}</h1>{step==='settings'&&settingsPage==='usage'&&showUsage?<AdminUsageDashboard onBack={()=>setSettingsPage('studio')}/>:<><form onSubmit={submit}>
+ const ctx={settings,accountEmail,workspaceOpen:step==='workspace',recapAutoEnabled:step==='workspace'&&recapReadyAccount===accountEmail,edit:()=>{if(!history.state?.rrSettings)history.pushState({...history.state,rrSettings:true},'',location.href);showSettings()}};
+ return <Studio.Provider value={ctx}><BackgroundStatus/><WhatsNew key={accountEmail} enabled={step==='workspace'} onSettled={markUpdatesSettled}/>{(step==='workspace'||step==='settings')&&<div hidden={step==='settings'}>{children}</div>}{step!=='workspace'&&<main className="rr-gate"><section className={'rr-panel'+(step==='settings'&&settingsPage==='invoice'?' rr-invoice-settings-panel':step==='settings'&&settingsPage==='usage'&&showUsage?' rr-usage-panel':'')}>{step==='settings'&&<button type="button" className="rr-settings-close" aria-label="Close settings" title="Close settings" onClick={closeSettings}><X size={20}/></button>}<img src="/record-room.webp" alt="Record Room" className="rr-logo"/><h1>{step==='settings'&&settingsPage==='invoice'?'Invoice settings':step==='settings'&&settingsPage==='usage'&&showUsage?'Account usage':titles[step]}</h1>{step==='settings'&&settingsPage==='usage'&&showUsage?<AdminUsageDashboard onBack={()=>setSettingsPage('studio')}/>:<><form onSubmit={submit}>
  {step==='settings'&&settingsPage==='invoice'?<><button type="button" onClick={()=>setSettingsPage('studio')}>Back to settings</button><InvoiceSettingsEditor accountEmail={accountEmail} value={draft.invoiceSettings} onChange={value=>edit({...draft,invoiceSettings:value})} payee={[draft.first,draft.last].join(' ')}/></>:<>
  {(step==='signup'||setting)&&<div className="rr-pair">{field('first','First name')}{field('last','Last name')}</div>}
  {(['login','signup','recover','settings'].includes(step))&&<label>Email<input type="email" required autoComplete="email" value={email} onChange={e=>mail(e.target.value)}/></label>}
