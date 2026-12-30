@@ -224,6 +224,9 @@ const history: Release[] = [
   {id: '2026-12-29-yearly-wrapped-season', notes: [
     ['Projects', 'yearly-recap', 'Yearly Wrapped opens December 15–31 in your local time zone. Use the Yearly Wrapped button in the header to see refreshed statistics any time during that window, including current project workload, song entries and stage checkoffs. The recap and downloadable PDF exclude financial statistics.'],
   ]},
+  {id: '2026-12-29-yearly-wrapped-poster', notes: [
+    ['Projects', 'yearly-recap', 'Yearly Wrapped opens December 15–31 in your local time zone. Reopen it from the header to see refreshed delivery and workload statistics, including song entries and stage checkoffs. The final slide now previews a shareable, themed PDF recap card without financial statistics.'],
+  ]},
 ];
 
 export const currentReleaseId = history[history.length - 1].id;

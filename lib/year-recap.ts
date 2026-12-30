@@ -61,6 +61,6 @@ export function recapSlides(data:Recap):[string,string][]{
   ['Your most frequent client',data.topClient],
   ['Your fastest project',duration(data.fastest)],
   ['Your longest project',duration(data.longest)],
-  ['Behind the numbers',data.method+' '+data.unknownDuration+' projects without usable start dates.']
+  ['Your year, on record','Download your Yearly Wrapped PDF']
  ];
 }

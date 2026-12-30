@@ -2,6 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {buildYearRecap,recapSlides,availableRecapYear,firstAutomaticRecapYear,yearlyRecapReceipt,type RecapProjectRecord} from '../lib/year-recap.ts';
 
+import {recapPosterContent,recapPosterDescription,posterWidth,posterHeight,posterScale} from '../lib/recap-poster.ts';
+
 const records:RecapProjectRecord[]=[
  {id:'one',data:{type:'Single',client:'Artist A',name:'First',deliveredAt:'2026-03-02T12:00:00Z'},created_at:'2026-03-01T12:00:00Z'},
  {id:'two',data:{type:'EP',client:'Artist A',name:'Second',deliveredAt:'2026-03-11T12:00:00Z'},created_at:'2026-03-01T12:00:00Z'},
@@ -20,10 +22,11 @@ test('yearly recap preserves delivered project counts, frequent client and durat
  assert.deepEqual(Object.keys(recap),['year','counts','workload','topClient','fastest','longest','unknownDuration','method']);
 });
 
-test('the seven story slides contain no financial statistics, and finish with nonfinancial methodology',()=>{
+test('the seven story slides contain no financial statistics, and finish with the downloadable recap card',()=>{
  const slides=recapSlides(buildYearRecap(records,2026,'America/Chicago'));
- assert.deepEqual(slides.map(s=>s[0]),['Your year in Record Room','Records delivered','Your workload','Your most frequent client','Your fastest project','Your longest project','Behind the numbers']);
- assert.match(slides.at(-1)![1],/1 projects without usable start dates/);
+ assert.deepEqual(slides.map(s=>s[0]),['Your year in Record Room','Records delivered','Your workload','Your most frequent client','Your fastest project','Your longest project','Your year, on record']);
+ assert.equal(slides.at(-1)![1],'Download your Yearly Wrapped PDF');
+ assert.doesNotMatch(JSON.stringify(slides),/Behind the numbers/);
  assert.doesNotMatch(JSON.stringify(slides),/income|invoice|paying|paid|reimbursements|\$/i);
 });
 test('empty year keeps all nonfinancial slides and provides sensible unavailable durations',()=>{
@@ -74,4 +77,16 @@ test('rebuilding the recap reflects newly added projects, song entries and check
  assert.equal(buildYearRecap(changed,2026,'America/Chicago').counts.Single,2);
  changed.splice(4,1);
  assert.equal(buildYearRecap(changed,2026,'America/Chicago').workload.projects,2);
+});
+
+test('the poster includes all seven workload and delivery metrics and highlights, but no financial statistics',()=>{
+ const result=buildYearRecap(records,2026,'America/Chicago'),poster=recapPosterContent(result);
+ assert.deepEqual(poster.delivered.map(s=>s.value),[1,1,0,1]);
+ assert.deepEqual(poster.workload.map(s=>s.value),[4,0,0]);
+ assert.equal(poster.client,'Artist A');
+ assert.equal(poster.fastest?.days,1);
+ assert.equal(poster.longest?.days,10);
+ assert.match(recapPosterDescription(result),/Most frequent client: Artist A/);
+ assert.doesNotMatch(JSON.stringify(poster),/income|invoice|paying|paid|reimbursements|\$/i);
+ assert.equal(posterWidth*posterScale,2880);assert.equal(posterHeight*posterScale,1920);
 });
