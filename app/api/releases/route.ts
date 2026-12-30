@@ -1,6 +1,7 @@
 import {getChatGPTUser} from '../../chatgpt-auth';
 import {serverAuth} from '@/lib/rr-server';
 import {currentReleaseId, missedUpdates} from '@/lib/releases';
+import {yearlyRecapReceiptPrefix} from '@/lib/year-recap';
 
 export async function POST() {
   const user = await getChatGPTUser();
@@ -11,7 +12,7 @@ export async function POST() {
   const receipts: string[] = [];
   for (let offset = 0; ; offset += 500) {
     const {data, error} = await db.from('rr_release_views').select('release').eq('owner', user.id)
-      .order('release').range(offset, offset + 499);
+      .not('release','like',yearlyRecapReceiptPrefix+'%').order('release').range(offset, offset + 499);
     if (error) return unavailable();
     receipts.push(...data.map(row => row.release));
     if (data.length < 500) break;

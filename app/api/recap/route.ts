@@ -1,13 +1,11 @@
 import {getChatGPTUser} from '../../chatgpt-auth';
-import {buildYearRecap,type RecapProjectRecord} from '@/lib/year-recap';
-export async function GET(req:Request){
- const u=await getChatGPTUser();if(!u)return new Response(null,{status:401});
- const owner=u.userId;const year=Number(new URL(req.url).searchParams.get('year')),tz=new URL(req.url).searchParams.get('tz')||'UTC';
- if(!Number.isInteger(year)||year<2020||year>2100)return new Response(null,{status:400});
- try{
- const now=new Date(),local=new Intl.DateTimeFormat('en-CA',{year:'numeric',month:'2-digit',day:'2-digit',timeZone:tz}).formatToParts(now);
- const current=Number(local.find(x=>x.type==='year')!.value),month=local.find(x=>x.type==='month')!.value,day=local.find(x=>x.type==='day')!.value;
- if(year>current||year===current&&!(month==='12'&&day==='31'))return Response.json({error:'Your recap opens on December 31.'},{status:404});
+import {serverAuth} from '@/lib/rr-server';
+import {buildYearRecap,firstAutomaticRecapYear,latestReleasedRecapYear,yearlyRecapReceipt,type RecapProjectRecord} from '@/lib/year-recap';
+
+const headers={'Cache-Control':'no-store'};
+const unavailable=()=>Response.json({error:'Could not load your recap. Please retry.'},{status:503,headers});
+
+async function loadRecap(owner:string,year:number,tz:string){
  const root=process.env.NEXT_PUBLIC_SUPABASE_URL+'/rest/v1/',key=process.env.SUPABASE_SECRET_KEY!;
  const records:RecapProjectRecord[]=[];
  for(let offset=0;;offset+=500){
@@ -16,6 +14,35 @@ export async function GET(req:Request){
   if(!r.ok)throw Error('Could not load year data.');
   const rows=await r.json() as RecapProjectRecord[];records.push(...rows);if(rows.length<500)break;
  }
- return Response.json(buildYearRecap(records,year,tz),{headers:{'Cache-Control':'no-store'}})
- }catch{return Response.json({error:'Could not load your recap. Please retry.'},{status:503})}
+ return buildYearRecap(records,year,tz);
+}
+
+export async function GET(req:Request){
+ const u=await getChatGPTUser();if(!u)return new Response(null,{status:401});
+ const params=new URL(req.url).searchParams,year=Number(params.get('year')),tz=params.get('tz')||'UTC';
+ if(!Number.isInteger(year)||year<2020||year>2100)return new Response(null,{status:400});
+ try{
+  if(year>latestReleasedRecapYear(new Date(),tz))return Response.json({error:'Your recap opens on December 30.'},{status:404,headers});
+  return Response.json(await loadRecap(u.userId,year,tz),{headers});
+ }catch{return unavailable()}
+}
+
+// Claim the annual popup once for the signed-in account, across devices.
+// Only record the receipt after the recap has been successfully generated.
+export async function POST(req:Request){
+ const u=await getChatGPTUser();if(!u)return new Response(null,{status:401});
+ try{
+  const body=await req.json() as {tz?:unknown};
+  const tz=typeof body.tz==='string'?body.tz:'UTC';
+  const year=latestReleasedRecapYear(new Date(),tz);
+  if(year<firstAutomaticRecapYear)return Response.json({recap:null},{headers});
+  const db=await serverAuth(),receipt=yearlyRecapReceipt(year);
+  const {data:seen,error:readError}=await db.from('rr_release_views').select('release').eq('owner',u.id).eq('release',receipt).maybeSingle();
+  if(readError)return unavailable();
+  if(seen)return Response.json({recap:null},{headers});
+  const recap=await loadRecap(u.userId,year,tz);
+  const {data:claimed,error:writeError}=await db.from('rr_release_views').upsert({owner:u.id,release:receipt},{onConflict:'owner,release',ignoreDuplicates:true}).select('release');
+  if(writeError)return unavailable();
+  return Response.json({recap:claimed?.length?recap:null},{headers});
+ }catch{return unavailable()}
 }

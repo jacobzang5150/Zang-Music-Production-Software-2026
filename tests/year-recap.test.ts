@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {buildYearRecap,recapSlides,type RecapProjectRecord} from '../lib/year-recap.ts';
+import {buildYearRecap,recapSlides,latestReleasedRecapYear,firstAutomaticRecapYear,yearlyRecapReceipt,type RecapProjectRecord} from '../lib/year-recap.ts';
 
 const records:RecapProjectRecord[]=[
  {id:'one',data:{type:'Single',client:'Artist A',name:'First',deliveredAt:'2026-03-02T12:00:00Z'},created_at:'2026-03-01T12:00:00Z'},
@@ -32,4 +32,20 @@ test('empty year keeps all nonfinancial slides and provides sensible unavailable
  assert.equal(result.fastest,null);
  assert.equal(result.longest,null);
  assert.equal(recapSlides(result).length,6);
+});
+
+test('December 30 unlocks every annual recap at local midnight, not UTC midnight',()=>{
+ assert.equal(latestReleasedRecapYear(new Date('2026-12-30T05:59:59Z'),'America/Chicago'),2025);
+ assert.equal(latestReleasedRecapYear(new Date('2026-12-30T06:00:00Z'),'America/Chicago'),2026);
+ assert.equal(latestReleasedRecapYear(new Date('2026-12-29T15:00:00Z'),'Asia/Tokyo'),2026);
+ assert.equal(latestReleasedRecapYear(new Date('2026-12-30T00:00:00Z'),'America/Los_Angeles'),2025);
+ assert.equal(latestReleasedRecapYear(new Date('2026-12-31T12:00:00Z'),'America/Chicago'),2026);
+});
+
+test('accounts returning after New Year can see the latest recap; the schedule repeats annually',()=>{
+ assert.equal(firstAutomaticRecapYear,2026);
+ assert.equal(latestReleasedRecapYear(new Date('2027-01-05T12:00:00Z'),'America/Chicago'),2026);
+ assert.equal(latestReleasedRecapYear(new Date('2027-12-29T12:00:00Z'),'America/Chicago'),2026);
+ assert.equal(latestReleasedRecapYear(new Date('2027-12-30T12:00:00Z'),'America/Chicago'),2027);
+ assert.notEqual(yearlyRecapReceipt(2026),yearlyRecapReceipt(2027));
 });

@@ -218,6 +218,9 @@ const history: Release[] = [
   {id: '2026-12-29-year-recap-nonfinancial', notes: [
     ['Projects', 'yearly-recap', 'Yearly Wrapped now highlights delivered projects, most frequent clients and project duration without financial statistics, including in the downloadable PDF.'],
   ]},
+  {id: '2026-12-29-yearly-wrapped-dec-30', notes: [
+    ['Projects', 'yearly-recap', 'Yearly Wrapped opens on December 30 in your local time zone and appears once per year when you next open your workspace. It highlights delivered projects, most frequent clients and project duration without financial statistics, including in the downloadable PDF.'],
+  ]},
 ];
 
 export const currentReleaseId = history[history.length - 1].id;

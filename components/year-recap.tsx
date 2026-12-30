@@ -2,9 +2,9 @@
 import {useEffect,useState} from 'react';
 import {recapSlides,type Recap} from '@/lib/year-recap';
 export type {Recap} from '@/lib/year-recap';
-export default function YearRecap({year,close,sample}:{year:number;close:()=>void;sample?:Recap}){
- const [data,set]=useState<Recap|null>(sample||null),[error,err]=useState(''),[slide,step]=useState(0);
- useEffect(()=>{if(sample){set(sample);return}fetch('/api/recap?year='+year+'&tz='+encodeURIComponent(Intl.DateTimeFormat().resolvedOptions().timeZone),{cache:'no-store'}).then(async r=>{const d=await r.json() as Recap&{error?:string};if(!r.ok)throw Error(d.error);set(d)}).catch(e=>err(e.message))},[year,sample]);
+export default function YearRecap({year,close,sample,initialData}:{year:number;close:()=>void;sample?:Recap;initialData?:Recap}){
+ const [data,set]=useState<Recap|null>(sample||initialData||null),[error,err]=useState(''),[slide,step]=useState(0);
+ useEffect(()=>{if(sample||initialData){set(sample||initialData||null);return}fetch('/api/recap?year='+year+'&tz='+encodeURIComponent(Intl.DateTimeFormat().resolvedOptions().timeZone),{cache:'no-store'}).then(async r=>{const d=await r.json() as Recap&{error?:string};if(!r.ok)throw Error(d.error);set(d)}).catch(e=>err(e.message))},[year,sample,initialData]);
  const slides=data?recapSlides(data):[];
  async function download(){if(!data)return;try{
  const {exportRecapCard}=await import('@/lib/recap-card');const bytes=await exportRecapCard(data,!!sample);

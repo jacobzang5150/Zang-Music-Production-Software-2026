@@ -1,5 +1,18 @@
 import type {Project} from './projects.ts';
 
+export const firstAutomaticRecapYear = 2026;
+export const yearlyRecapReceiptPrefix = 'yearly-wrapped:';
+
+export function latestReleasedRecapYear(now:Date,tz:string):number {
+ const parts=new Intl.DateTimeFormat('en-US',{year:'numeric',month:'2-digit',day:'2-digit',timeZone:tz}).formatToParts(now);
+ const year=Number(parts.find(p=>p.type==='year')!.value),month=Number(parts.find(p=>p.type==='month')!.value),day=Number(parts.find(p=>p.type==='day')!.value);
+ return month===12&&day>=30?year:year-1;
+}
+
+export function yearlyRecapReceipt(year:number):string {
+ return yearlyRecapReceiptPrefix+year;
+}
+
 export type Recap = {
  year:number;
  counts:Record<string,number>;
