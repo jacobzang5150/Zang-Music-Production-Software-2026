@@ -10,10 +10,12 @@
 
 @font-face{font-family:"RR Wrapped Display";src:url("/invoice-fonts/space-grotesk-bold.ttf") format("truetype");font-weight:700;font-display:swap}
 @font-face{font-family:"RR Wrapped Body";src:url("/invoice-fonts/dm-sans-regular.ttf") format("truetype");font-weight:400;font-display:swap}
-.rr-recap.rr-recap-motion:has(.recap-story--poster){max-height:calc(100dvh - 24px);overflow:auto}
+.rr-recap.rr-recap-motion:has(.recap-story--poster){overflow:hidden;min-height:min(540px,calc(100dvh - 24px))}
 .rr-recap .recap-story--poster{padding:18px 0 20px;min-height:0}
-.recap-poster-frame{position:relative;width:min(100%,540px);margin:14px auto 0;border-radius:10px;overflow:hidden;border:1px solid var(--tone-703447,#703447);background:var(--tone-201019,#201019);box-shadow:0 10px 32px color-mix(in srgb,var(--accent) 14%,transparent)}
+.recap-poster-frame{position:relative;width:min(100%,620px,max(180px,calc((100dvh - 248px)*1.5)));margin:14px auto 0;border-radius:10px;overflow:hidden;border:1px solid var(--tone-703447,#703447);background:var(--tone-201019,#201019);box-shadow:0 10px 32px color-mix(in srgb,var(--accent) 14%,transparent)}
 .recap-poster-frame canvas{display:block;width:100%;height:auto;aspect-ratio:3/2;opacity:0}
 .recap-poster-frame canvas.recap-poster-ready{opacity:1;animation:recap-rise .65s both}
 .recap-poster-loading{position:absolute;inset:0;display:grid;place-items:center;color:var(--tone-e1b5c3,#e1b5c3);font-size:13px}
 @media(max-width:500px){.rr-recap .recap-story--poster{padding:16px 0 20px}}
+
+@media(max-height:650px){.rr-recap.rr-recap-motion:has(.recap-story--poster){min-height:0;padding:18px}.rr-recap .recap-story--poster{padding:12px 0 14px}}
