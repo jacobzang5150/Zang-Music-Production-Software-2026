@@ -34,7 +34,8 @@ export async function renderRecapPoster(canvas:HTMLCanvasElement,data:Recap,samp
   line:token('--tone-613143','#613143'),groove:token('--tone-563040','#563040'),label:token('--tone-d64e70','#d64e70')
  };
  canvas.width=posterWidth*posterScale;canvas.height=posterHeight*posterScale;
- const ctx=canvas.getContext('2d');if(!ctx)throw Error('Unable to render recap artwork.');
+ const context=canvas.getContext('2d');if(!context)throw Error('Unable to render recap artwork.');
+ const ctx:CanvasRenderingContext2D=context;
  ctx.scale(posterScale,posterScale);
  const p=recapPosterContent(data);
  const gradient=ctx.createLinearGradient(0,0,posterWidth,posterHeight);
