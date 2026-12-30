@@ -215,6 +215,9 @@ const history: Release[] = [
   {id: '2026-12-29-whole-dollar-format', notes: [
     ['Projects', 'currency-format', 'The master budget, invoice editor, PDF invoices and Artist View now omit unnecessary .00 cents on whole-dollar amounts and retain two decimal places when cents are present.'],
   ]},
+  {id: '2026-12-29-year-recap-nonfinancial', notes: [
+    ['Projects', 'yearly-recap', 'Yearly Wrapped now highlights delivered projects, most frequent clients and project duration without financial statistics, including in the downloadable PDF.'],
+  ]},
 ];
 
 export const currentReleaseId = history[history.length - 1].id;
