@@ -51,7 +51,7 @@ export class DriveFolderSetup{
   this.root=(await this.api.get('root')).id;
   const records=await folderRequest<FolderReservation[]>('GET');for(const record of records)if(record.account===this.account)this.records.set(record.id,record);
  }
- async master(){return (await this.ensure('workspace:root','Record Room',this.root)).file}
+ async master(recover=false){return (await this.ensure('workspace:root','Record Room',this.root,false,recover)).file}
  async relocate(file:DriveFile,parent:string){
   if(file.parents?.includes(parent))return file;
   if(file.id===parent)throw Error('Client folder and workspace folder must differ.');
@@ -71,9 +71,9 @@ export class DriveFolderSetup{
   }
   await this.api.request('files/'+encodeURIComponent(root.id)+'?supportsAllDrives=true',{method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify({appProperties:{rrOrganized:'1'}})})
  }
- async client(name:string){
-  const master=await this.master();
-  const r=await this.ensure('client:'+normalizeFolderName(name),name.trim(),master.id,true);
+ async client(name:string,recover=false){
+  const master=await this.master(recover);
+  const r=await this.ensure('client:'+normalizeFolderName(name),name.trim(),master.id,true,recover);
   return {...r,file:await this.relocate(r.file,master.id)}
  }
  async find(name:string,parent?:string){
@@ -85,37 +85,56 @@ export class DriveFolderSetup{
    const match=result.files.find(file=>file.mimeType===DRIVE_FOLDER&&file.name===name);if(match)return match;pageToken=result.nextPageToken;
   }while(pageToken);
  }
- async ensure(key:string,name:string,parent:string,client=false):Promise<{file:DriveFile;reservation:FolderReservation}>{
-  const id=await folderKey(this.account,key);let reservation=this.records.get(id);
-  if(!reservation){
-   // Reuse only an exact folder name in its destination (or a legacy client at My Drive root).
-   const existing=await this.find(name,parent)||(client?await this.find(name,this.root):undefined);
-   const generated=existing?existing.id:((await (await this.api.request('files/generateIds?count=1&space=drive&type=files')).json()) as {ids:string[]}).ids[0];
-   if(!generated)throw new Error('Google could not reserve a folder ID. Please retry.');
-   if(!existing)markPending(generated,true);
-   reservation=await folderRequest<FolderReservation>('PUT',{id,account:this.account,folderId:generated,parent:existing?.parents?.[0]||parent,name,mayCreate:!existing});
-   if(generated!==reservation.folderId&&!existing)markPending(generated,false);
-   this.records.set(id,reservation);
-  }
-  let file=this.verified.get(reservation.folderId);
-  if(!file){
-   try{file=await this.api.get(reservation.folderId)}catch(e){
-    if(!(e instanceof DriveError)||e.status!==404||!reservation.mayCreate||!creationPending(reservation.folderId))throw e;
-    try{
-     file=await (await this.api.request('files?supportsAllDrives=true&fields='+encodeURIComponent(DRIVE_FIELDS),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({id:reservation.folderId,name:reservation.name,mimeType:DRIVE_FOLDER,parents:[reservation.parent],appProperties:{sessionFolder:id}})})).json() as DriveFile;
-    }catch(createError){
-     // A concurrent device or a lost response may have already created this exact ID.
-     if(createError instanceof DriveError&&createError.status!==409)throw createError;
-     file=await this.api.get(reservation.folderId);
+ async reserve(id:string,name:string,parent:string,client:boolean,previous?:FolderReservation){
+  // Reuse only an exact folder name in its destination (or a legacy client at My Drive root).
+  const existing=await this.find(name,parent)||(client?await this.find(name,this.root):undefined);
+  const generated=existing?existing.id:((await (await this.api.request('files/generateIds?count=1&space=drive&type=files')).json()) as {ids:string[]}).ids[0];
+  if(!generated)throw new Error('Google could not reserve a folder ID. Please retry.');
+  const reservation=await folderRequest<FolderReservation>('PUT',{id,account:this.account,folderId:generated,parent:existing?.parents?.[0]||parent,name,mayCreate:!existing,pending:!existing,...(previous?{expectedFolderId:previous.folderId}:{})});
+  this.records.set(id,reservation);
+  return reservation;
+ }
+ async ensure(key:string,name:string,parent:string,client=false,recover=false):Promise<{file:DriveFile;reservation:FolderReservation}>{
+  const id=await folderKey(this.account,key);
+  let reservation=this.records.get(id)||await this.reserve(id,name,parent,client);
+  // A new project may need a replacement workspace/client directory. Never restore
+  // a deleted linked project's folder or its children; those aren't ancestors.
+  for(let attempt=0;attempt<4;attempt++){
+   let file=this.verified.get(reservation.folderId);
+   if(!file){
+    try{file=await this.api.get(reservation.folderId)}catch(e){
+     if(!missingDriveFolder(e))throw e;
+     if(reservation.mayCreate&&(reservation.pending===true||creationPending(reservation.folderId))){
+      try{
+       file=await (await this.api.request('files?supportsAllDrives=true&fields='+encodeURIComponent(DRIVE_FIELDS),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({id:reservation.folderId,name:reservation.name,mimeType:DRIVE_FOLDER,parents:[reservation.parent],appProperties:{sessionFolder:id}})})).json() as DriveFile;
+      }catch(createError){
+       // A concurrent device or lost response may have created this exact ID.
+       if(createError instanceof DriveError&&createError.status!==409)throw createError;
+       file=await this.api.get(reservation.folderId);
+      }
+     }else if(recover){
+      reservation=await this.reserve(id,name,parent,client,reservation);continue;
+     }else throw e;
     }
+    if(file.trashed){
+     markPending(reservation.folderId,false);
+     if(!recover)throw new DriveError('Folder is in Drive Trash.',404);
+     reservation=await this.reserve(id,name,parent,client,reservation);continue;
+    }
+    if(file.mimeType!==DRIVE_FOLDER||file.capabilities?.canAddChildren===false)throw new Error(`Cannot add files to “${file.name}”. Check this folder’s Drive permissions.`);
+    if(!client&&!file.parents?.includes(parent))throw new Error(`“${file.name}” was moved out of its client/project folder. Move it back, then retry.`);
+    if(reservation.pending===true||creationPending(reservation.folderId)){
+     const previous=reservation;
+     reservation=await folderRequest<FolderReservation>('PUT',{...reservation,mayCreate:false,pending:false,expectedFolderId:reservation.folderId});
+     this.records.set(id,reservation);
+     markPending(previous.folderId,false);
+     if(reservation.folderId!==file.id)continue;
+    }
+    this.verified.set(file.id,file);
    }
-   markPending(reservation.folderId,false);
-   if(file.trashed)throw new DriveError('Folder is in Drive Trash.',404);
-   if(file.mimeType!==DRIVE_FOLDER||file.capabilities?.canAddChildren===false)throw new Error(`Cannot add files to “${file.name}”. Check this folder’s Drive permissions.`);
-   if(!client&&!file.parents?.includes(parent))throw new Error(`“${file.name}” was moved out of its client/project folder. Move it back, then retry.`);
-   this.verified.set(file.id,file);
+   return {file,reservation};
   }
-  return {file,reservation};
+  throw new Error('Drive folder assignment changed. Please retry.');
  }
  async moveProjectToClient(folderId:string,clientName:string){
   // Read the linked folder first: deleted projects never trigger creation.
@@ -137,7 +156,9 @@ export class DriveFolderSetup{
   return {project:moved,parent};
  }
  async project(project:{id:string;client:string;name:string}){
-  const client=await this.client(project.client);
+  // Revalidate ancestors for every new project, even when setup stays open in one tab.
+  this.verified.clear();
+  const client=await this.client(project.client,true);
   const folder=await this.ensure('project:'+project.id,project.name.trim(),client.file.id);
   for(const name of this.folderNames){
    try{await this.ensure('child:'+folder.file.id+':'+name,name,folder.file.id)}

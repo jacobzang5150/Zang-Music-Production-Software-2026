@@ -102,10 +102,24 @@ export async function operate(claims:StudioRequest,secret:string,url:string,seed
     if(resource==='folders'){
       if(claims.action==='save'){
         const parsed=DriveFolderSchema.safeParse(claims.project);if(!parsed.success)return reply({error:'Invalid folder assignment'},400);
-        const p=parsed.data,q=base();q.set('on_conflict','owner,id');
+        const {expectedFolderId,...p}=parsed.data;
+        const find=base();find.set('id','eq.'+p.id);
+        if(expectedFolderId){
+          // Only replace the exact owner/account-scoped reservation that the caller observed.
+          const rows=await getRows(table,find);if(!rows.length)return reply({error:'Folder reservation not found'},404);
+          const row=rows[0];
+          if(row.data.account!==p.account)return reply({error:'Folder account changed'},409);
+          if(row.data.folderId!==expectedFolderId)return reply(row.data);
+          const q=new URLSearchParams(find);q.set('revision','eq.'+row.revision);
+          const r=await fetch(root+table+'?'+q,{method:'PATCH',headers,body:JSON.stringify({data:p,revision:row.revision+1})});
+          if(!r.ok)throw new Error('Folder reservation update failed');
+          const updated=await r.json() as any[];if(updated.length)return reply(updated[0].data);
+          const winner=await getRows(table,find);return winner.length?reply(winner[0].data):reply({error:'Folder reservation changed'},409);
+        }
+        const q=base();q.set('on_conflict','owner,id');
         const r=await fetch(root+table+'?'+q,{method:'POST',headers:{...headers,Prefer:'resolution=ignore-duplicates,return=representation'},body:JSON.stringify({owner:claims.owner,id:p.id,data:p,revision:1})});
         if(!r.ok)throw new Error('Folder reservation failed');
-        const find=base();find.set('id','eq.'+p.id);const rows=await getRows(table,find);
+        const rows=await getRows(table,find);
         return reply(rows[0].data);
       }
       if(claims.action==='import'){

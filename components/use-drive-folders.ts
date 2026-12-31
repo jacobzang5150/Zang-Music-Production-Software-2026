@@ -44,16 +44,29 @@ export function useDriveFolders(projects:SavedProject[],paused:boolean,onSaved:(
       if(state.current.share)await shareProjectClientFolder(new DriveApi(token),saved,sharedClients.current);
       if(!alive.current||currentDriveToken()!==token||state.current.paused)break;
       completed.current.add(before);completed.current.add(signature(saved));
+      setErrors(prev=>prev.filter(error=>error.key!==before));
      }catch(e){
       if(e instanceof DriveError&&e.status===401){forgetDriveToken();void restoreDriveConnection();break}
-      if(missingDriveFolder(e)){completed.current.add(before);continue}
-      failed.current.add(before);setErrors(prev=>[...prev,{key:before,message:`${project.client} / ${project.name}: ${(e as Error).message}`}]);
+      if(missingDriveFolder(e)&&!needsDriveFolderSetup(project)){completed.current.add(before);continue}
+      setup.current=null;
+      failed.current.add(before);setErrors(prev=>[...prev.filter(error=>error.key!==before),{key:before,message:`${project.client} / ${project.name}: ${(e as Error).message}`}]);
      }
     }
    }catch(e){if(e instanceof DriveError&&e.status===401)forgetDriveToken();else{for(const p of state.current.projects)failed.current.add(signature(p));setErrors([{message:(e as Error).message}])}}
    finally{working.current=false;if(alive.current){setRunning(false);setEpoch(n=>n+1)}}
   })();
  },[token,projects,paused,epoch]);
+ // Retry unlinked projects in the background, without retrying deliberately removed linked folders.
+ useEffect(()=>{
+  if(!token||paused)return;
+  const timer=window.setInterval(()=>{
+   if(working.current)return;
+   let retry=false;
+   for(const p of state.current.projects)if(needsDriveFolderSetup(p)&&failed.current.delete(signature(p)))retry=true;
+   if(retry){setup.current=null;setEpoch(n=>n+1)}
+  },30000);
+  return()=>window.clearInterval(timer);
+ },[token,paused]);
  function retry(){failed.current.clear();setup.current=null;sharedClients.current.clear();setErrors([]);setEpoch(n=>n+1)}
  const visible=errors.filter(({key})=>!key||projects.some(p=>shouldSyncDrive(p)&&signature(p)===key)).map(e=>e.message);
  return {connected:!!token,running,errors:visible,retry};

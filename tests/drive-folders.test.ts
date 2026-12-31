@@ -12,7 +12,8 @@ function fixture(initial:DriveFile[]=[],legacyIds:string[]=[]){
   if(raw==='/api/drive/folders'){
    assert.equal(new Headers(init?.headers).get('Authorization'),null);
    if(method==='GET')return Response.json([...reservations.values()]);
-   if(!reservations.has(body.id))reservations.set(body.id,body);return Response.json(reservations.get(body.id));
+   const {expectedFolderId,...data}=body;const old=reservations.get(body.id);
+   if(!old||expectedFolderId===old.folderId)reservations.set(body.id,data);return Response.json(reservations.get(body.id));
   }
   const u=new URL(raw);assert.equal(u.origin,'https://www.googleapis.com');
   assert.equal(new Headers(init?.headers).get('Authorization'),'Bearer fake');
@@ -175,5 +176,46 @@ test('removed folders stay removed across reconnects and access errors remain vi
   await assert.rejects((await manager()).project(p),missingDriveFolder);
   assert.equal(f.creates,count);
   for(const code of [401,403,429,503])assert(!missingDriveFolder(new DriveError('error',code)));
+ }finally{globalThis.fetch=real}
+});
+
+test('a returning client gets a fresh directory for a new project after their previous folder was removed',async()=>{
+ const real=globalThis.fetch,f=fixture();globalThis.fetch=f.fetchMock;
+ try{
+  const m=await manager(),old=await m.project({id:'old',client:'Artist',name:'Old song'});
+  const oldClient=old.file.parents![0],oldProject=old.file.id;
+  f.files.delete(oldClient);f.files.delete(oldProject);
+  const [a,b]=await Promise.all([manager(),manager()]);
+  const p={id:'new',client:'Artist',name:'New song'};
+  const [first,second]=await Promise.all([a.project(p),b.project(p)]);
+  assert.equal(first.file.id,second.file.id);assert.notEqual(first.file.parents![0],oldClient);
+  assert(!f.files.has(oldClient));assert(!f.files.has(oldProject));
+  assert.equal([...f.files.values()].filter(file=>file.name==='Artist'&&!file.trashed).length,1);
+  assert.equal([...f.files.values()].filter(file=>file.name==='New song').length,1);
+  assert.equal(f.creates,11);
+ }finally{globalThis.fetch=real}
+});
+test('a stale trashed client reservation adopts an exactly named existing folder even in the same session',async()=>{
+ const real=globalThis.fetch,f=fixture();globalThis.fetch=f.fetchMock;
+ try{
+  const m=await manager(),old=await m.project({id:'old',client:'Artist',name:'Old song'});
+  const oldClient=f.files.get(old.file.parents![0])!;oldClient.trashed=true;
+  f.files.set('replacement',{id:'replacement',name:'Artist',mimeType:DRIVE_FOLDER,parents:oldClient.parents});
+  const fresh=await m.project({id:'new',client:'Artist',name:'New song'});
+  assert.deepEqual(fresh.file.parents,['replacement']);assert(oldClient.trashed);assert.equal(f.creates,10);
+  assert.equal([...f.reservations.values()].find(r=>r.name==='Artist')?.folderId,'replacement');
+ }finally{globalThis.fetch=real}
+});
+test('pending IDs survive a browser interruption without a duplicate reservation',async()=>{
+ const real=globalThis.fetch,f=fixture();globalThis.fetch=f.fetchMock;
+ try{
+  f.failOnce('Artist');const p={id:'new',client:'Artist',name:'New song'};
+  await assert.rejects((await manager()).project(p),/Temporary/);
+  const reservation=[...f.reservations.values()].find(r=>r.name==='Artist')!;
+  assert.equal(reservation.pending,true);
+  const fresh=await (await manager()).project(p);
+  assert.deepEqual(fresh.file.parents,[reservation.folderId]);
+  assert.equal([...f.reservations.values()].find(r=>r.name==='Artist')?.pending,false);
+  assert.equal(f.creates,6);
  }finally{globalThis.fetch=real}
 });

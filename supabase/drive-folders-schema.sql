@@ -8,5 +8,5 @@ create table public.studio_drive_folders (
 );
 alter table public.studio_drive_folders enable row level security;
 revoke all on public.studio_drive_folders from anon,authenticated;
-grant select,insert on public.studio_drive_folders to service_role;
+grant select,insert,update on public.studio_drive_folders to service_role;
 create policy "Server gateway only" on public.studio_drive_folders for all to service_role using(true) with check(true);

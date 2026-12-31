@@ -227,6 +227,9 @@ const history: Release[] = [
   {id: '2026-12-29-yearly-wrapped-poster', notes: [
     ['Projects', 'yearly-recap', 'Yearly Wrapped opens December 15–31 in your local time zone. Reopen it from the header to see refreshed delivery and workload statistics, including song entries and stage checkoffs. The final slide now previews a shareable, themed PDF recap card without financial statistics.'],
   ]},
+  {id: '2026-12-30-drive-new-project-recovery', notes: [
+    ['Google Drive', 'folder-creation', 'Automatic folder setup now recovers missing client directories for new projects, reuses matching existing folders, and retries incomplete setup in the background. Intentionally deleted folders for previously linked projects stay deleted.'],
+  ]},
 ];
 
 export const currentReleaseId = history[history.length - 1].id;
